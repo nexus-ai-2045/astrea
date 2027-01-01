@@ -54,6 +54,21 @@ const SCHEMA = `
     hits INTEGER NOT NULL,
     window_start INTEGER NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS hall_sessions (
+    id TEXT PRIMARY KEY,
+    birth_date TEXT NOT NULL,
+    blood_type TEXT,
+    topic TEXT NOT NULL,
+    big_five_json TEXT NOT NULL,
+    saju_json TEXT NOT NULL,
+    active_specialist TEXT NOT NULL,
+    messages_json TEXT NOT NULL DEFAULT '[]',
+    summaries_json TEXT NOT NULL DEFAULT '{}',
+    integrated_advice TEXT,
+    created_at TEXT DEFAULT (datetime('now')),
+    updated_at TEXT DEFAULT (datetime('now'))
+  );
 `;
 
 // 統一インターフェース
@@ -285,4 +300,180 @@ export async function saveScore(
     score,
     sessionId,
   ]);
+}
+
+// --- 館（hall）セッション ---
+
+export type HallMessage = {
+  role: "user" | "assistant";
+  content: string;
+  specialistId?: string;
+  createdAt?: string;
+};
+
+export type HallSessionRecord = {
+  id: string;
+  birthDate: string;
+  bloodType: string | null;
+  topic: string;
+  bigFiveJson: string;
+  sajuJson: string;
+  activeSpecialist: string;
+  messages: HallMessage[];
+  summaries: Record<string, string>;
+  integratedAdvice: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+function parseJsonObject(raw: unknown): Record<string, string> {
+  if (typeof raw !== "string" || !raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      return {};
+    }
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (typeof v === "string") out[k] = v;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function parseHallMessages(raw: unknown): HallMessage[] {
+  if (typeof raw !== "string" || !raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    const out: HallMessage[] = [];
+    for (const item of parsed) {
+      if (typeof item !== "object" || item === null) continue;
+      const row = item as Record<string, unknown>;
+      if (row.role !== "user" && row.role !== "assistant") continue;
+      if (typeof row.content !== "string") continue;
+      out.push({
+        role: row.role,
+        content: row.content,
+        specialistId:
+          typeof row.specialistId === "string" ? row.specialistId : undefined,
+        createdAt: typeof row.createdAt === "string" ? row.createdAt : undefined,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+function rowToHallSession(row: Record<string, unknown>): HallSessionRecord {
+  return {
+    id: String(row.id),
+    birthDate: String(row.birth_date),
+    bloodType: row.blood_type == null ? null : String(row.blood_type),
+    topic: String(row.topic),
+    bigFiveJson: String(row.big_five_json ?? "{}"),
+    sajuJson: String(row.saju_json ?? "{}"),
+    activeSpecialist: String(row.active_specialist),
+    messages: parseHallMessages(row.messages_json),
+    summaries: parseJsonObject(row.summaries_json),
+    integratedAdvice:
+      row.integrated_advice == null ? null : String(row.integrated_advice),
+    createdAt: String(row.created_at ?? ""),
+    updatedAt: String(row.updated_at ?? ""),
+  };
+}
+
+export async function createHallSession(input: {
+  id: string;
+  birthDate: string;
+  bloodType?: string | null;
+  topic: string;
+  bigFiveJson: string;
+  sajuJson: string;
+  activeSpecialist: string;
+}): Promise<HallSessionRecord> {
+  await ensureSchema();
+  const db = getAdapter();
+  await db.execute(
+    `INSERT INTO hall_sessions (
+      id, birth_date, blood_type, topic, big_five_json, saju_json,
+      active_specialist, messages_json, summaries_json
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, '[]', '{}')`,
+    [
+      input.id,
+      input.birthDate,
+      input.bloodType ?? null,
+      input.topic,
+      input.bigFiveJson,
+      input.sajuJson,
+      input.activeSpecialist,
+    ],
+  );
+  const session = await getHallSession(input.id);
+  if (!session) {
+    throw new Error("failed to create hall session");
+  }
+  return session;
+}
+
+export async function getHallSession(
+  id: string,
+): Promise<HallSessionRecord | null> {
+  await ensureSchema();
+  const db = getAdapter();
+  const { rows } = await db.execute(
+    `SELECT id, birth_date, blood_type, topic, big_five_json, saju_json,
+            active_specialist, messages_json, summaries_json, integrated_advice,
+            created_at, updated_at
+     FROM hall_sessions WHERE id = ?`,
+    [id],
+  );
+  if (rows.length === 0) return null;
+  return rowToHallSession(rows[0]);
+}
+
+export async function updateHallSession(
+  id: string,
+  patch: {
+    activeSpecialist?: string;
+    messages?: HallMessage[];
+    summaries?: Record<string, string>;
+    integratedAdvice?: string | null;
+  },
+): Promise<HallSessionRecord | null> {
+  await ensureSchema();
+  const current = await getHallSession(id);
+  if (!current) return null;
+
+  const next = {
+    activeSpecialist: patch.activeSpecialist ?? current.activeSpecialist,
+    messages: patch.messages ?? current.messages,
+    summaries: patch.summaries ?? current.summaries,
+    integratedAdvice:
+      patch.integratedAdvice === undefined
+        ? current.integratedAdvice
+        : patch.integratedAdvice,
+  };
+
+  const db = getAdapter();
+  await db.execute(
+    `UPDATE hall_sessions
+     SET active_specialist = ?,
+         messages_json = ?,
+         summaries_json = ?,
+         integrated_advice = ?,
+         updated_at = datetime('now')
+     WHERE id = ?`,
+    [
+      next.activeSpecialist,
+      JSON.stringify(next.messages),
+      JSON.stringify(next.summaries),
+      next.integratedAdvice,
+      id,
+    ],
+  );
+  return getHallSession(id);
 }

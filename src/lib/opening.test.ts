@@ -28,6 +28,14 @@ describe("出迎えは定型文から選ぶ", () => {
     }
   });
 
+  // ADR 0001: 毎セッション冒頭で AI であることを開示する (Anthropic Usage Policy)。
+  // 出迎えは毎セッション必ず最初に出る定型文なので、ここで固定する。
+  test("どれも AI の占い師であることを開示している", () => {
+    for (const g of OPENING_GREETINGS) {
+      expect(g, g).toMatch(/AI の占い師/);
+    }
+  });
+
   test("見出しや話者名を含まない（本文だけを返す契約）", () => {
     for (const g of OPENING_GREETINGS) {
       expect(g, g).not.toMatch(/^#|アストレア\s*[:：]/);

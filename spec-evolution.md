@@ -121,3 +121,45 @@
 
 - Next.js 16 + Tailwind 4 + Anthropic SDK (claude-sonnet-4-20250514)
 - 本番: https://ai-fortune-teller-theta.vercel.app
+
+---
+
+## 4. コンセプト v3 と「占いの館」MVP（2026-11-23 以降）
+
+### 決定の要約
+
+- ADR 0001 により、コールドリーディング全面禁止を「透明なコールドリーディング」へ改訂
+- AI 開示・危機対応・操作的技法禁止を全キャラ共通の安全層として固定
+- SPEC 正本を v3 に更新。変更履歴は本ファイル、最新決定のみ `SPEC.md` に残す
+
+### 全体設計の語彙（12）を SPEC へ章立て
+
+心理・対話・占い設計:
+
+1. ラポール形成（Rapport Building）
+2. バーナム効果（Barnum Effect）— 透明なノーマライズとして活かし、その人だけの秘密偽装は禁止
+3. レインボー・ルーズ（Rainbow Ruse）
+4. リフレーミング（Reframing）
+
+館の世界観・UI・ゲーム性:
+
+5. アンビエント UI（Ambient UI）
+6. 対話ステートマシン（Conversation State Machine）
+7. ステートフル・アバター
+8. コージー・ゲーミフィケーション（Cozy Gamification）
+
+SNS 拡散・継続・課金:
+
+9. シェアブル・カード（Sharable Card）
+10. ロングターム・メモリ（Long-term Memory）
+11. ソフト・ペイウォール（Soft Paywall）— 不安直後の課金誘導禁止は維持
+
+横展開アーキテクチャ:
+
+12. マルチペルソナ・エンジン（Multi-Persona Engine）
+
+### MVP 実装範囲（スコープを膨らませない）
+
+- `/hall` → 専門キャラ 3 人対話 + `?debug=1` デバッグパネル → `/hall/summary`
+- 四柱推命最小版・ビッグファイブ 10 問・`hall_sessions`・既存 CLI / dev-bridge 流用
+- 課金・OAuth・シェア API・Live2D 実モデル・完全なステートマシンエンジンは入れない
