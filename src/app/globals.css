@@ -508,16 +508,15 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 .tarot-card__back {
   background: linear-gradient(
-    135deg,
-    #1a0a3e 0%,
-    #2d1b69 40%,
-    #1a0a3e 60%,
-    #0d0520 100%
+    145deg,
+    #1a120c 0%,
+    #2a1c12 40%,
+    #120e0b 100%
   );
-  border: 1px solid rgba(218, 165, 32, 0.25);
+  border: 1.5px solid rgba(232, 196, 140, 0.55);
   box-shadow:
-    0 0 12px rgba(139, 92, 246, 0.15),
-    inset 0 0 30px rgba(88, 28, 135, 0.3);
+    0 0 14px rgba(201, 165, 109, 0.18),
+    inset 0 0 24px rgba(90, 60, 30, 0.35);
 }
 
 .tarot-card__back-pattern {
@@ -591,10 +590,117 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   opacity: 0.92;
 }
 
-/* 占いの館: 立ち絵トーン統一（館の照明に寄せる） */
+/* 占いの館: 立ち絵トーン統一（館の照明に寄せる）＋ブースへのフェードなじませ */
+.hall-portrait-blend {
+  -webkit-mask-image:
+    linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%),
+    linear-gradient(180deg, transparent 0%, #000 10%, #000 78%, transparent 100%),
+    radial-gradient(ellipse 70% 85% at 50% 42%, #000 55%, transparent 100%);
+  mask-image:
+    linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%),
+    linear-gradient(180deg, transparent 0%, #000 10%, #000 78%, transparent 100%),
+    radial-gradient(ellipse 70% 85% at 50% 42%, #000 55%, transparent 100%);
+  -webkit-mask-composite: source-in, source-in;
+  mask-composite: intersect;
+}
+
+.hall-avatar-stage {
+  border: none;
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(42, 30, 22, 0.35), transparent 62%),
+    linear-gradient(180deg, rgba(24, 18, 14, 0.2) 0%, rgba(12, 9, 7, 0.05) 100%);
+}
+
 .hall-portrait {
   filter: sepia(0.14) saturate(0.88) brightness(0.94) contrast(1.04);
   transition: filter 400ms ease, opacity 400ms ease;
+}
+
+.hall-tarot-tray-live {
+  display: flex;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.35rem 0.5rem;
+  background: linear-gradient(
+    180deg,
+    rgba(18, 12, 9, 0.15) 0%,
+    rgba(18, 12, 9, 0.72) 100%
+  );
+}
+
+.hall-tarot-tray-card {
+  width: 72px;
+  text-align: center;
+  opacity: 0.72;
+  transition: opacity 240ms ease, transform 240ms ease, filter 240ms ease;
+}
+
+.hall-tarot-tray-card--highlight {
+  opacity: 1;
+  transform: translateY(-4px) scale(1.04);
+  filter: drop-shadow(0 0 10px rgba(232, 196, 140, 0.45));
+}
+
+.hall-tarot-tray-card__face {
+  width: 56px;
+  height: 84px;
+  margin: 0 auto;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(232, 196, 140, 0.45);
+  background: #1a120c;
+}
+
+.hall-tarot-tray-card__art,
+.hall-tarot-tray-card__placeholder {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.hall-tarot-tray-card__placeholder {
+  background: linear-gradient(160deg, #2a1c14, #120e0b);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  color: #e8dcc8;
+  text-align: center;
+  padding: 4px;
+  line-height: 1.2;
+}
+
+.hall-tarot-tray-card__label {
+  margin-top: 0.25rem;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: #e8c48c;
+}
+
+.hall-tarot-tray-card__name {
+  font-size: 10px;
+  color: #f7edd8;
+  line-height: 1.25;
+}
+
+.tarot-card__back-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  z-index: 2;
+}
+
+.tarot-card__back--art .tarot-card__back-pattern {
+  opacity: 0;
+}
+
+.tarot-card__back-svg {
+  width: 78%;
+  height: 78%;
 }
 
 .hall-portrait--sei {
@@ -721,4 +827,571 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 .hall-shell--brightness-bright {
   filter: brightness(1.12) saturate(1.05) contrast(1.02);
+}
+
+/* ZETA 風 ADV: 下部テキスト枠 */
+.hall-adv-stage {
+  position: relative;
+}
+
+.hall-adv-textbox {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(18, 12, 10, 0.72) 0%,
+      rgba(12, 8, 6, 0.86) 100%
+    );
+  backdrop-filter: blur(3px);
+  border-top: 1px solid rgba(216, 196, 164, 0.28);
+  box-shadow: 0 -18px 40px rgba(0, 0, 0, 0.35);
+}
+
+.hall-adv-narration {
+  font-size: 0.8rem;
+  line-height: 1.65;
+  letter-spacing: 0.03em;
+  font-style: italic;
+  color: rgba(156, 144, 128, 0.88);
+}
+
+.hall-adv-dialogue {
+  font-size: 1rem;
+  line-height: 1.75;
+  color: #fff8ee;
+  text-shadow: 0 1px 0 rgba(20, 12, 8, 0.55);
+  font-weight: 500;
+}
+
+@media (min-width: 640px) {
+  .hall-adv-narration {
+    font-size: 0.76rem;
+  }
+
+  .hall-adv-dialogue {
+    font-size: 1.05rem;
+  }
+}
+
+/* 共通ボタン反応 */
+.hall-btn {
+  min-height: 44px;
+  transition:
+    transform 120ms ease,
+    background-color 120ms ease,
+    border-color 120ms ease,
+    opacity 120ms ease;
+}
+
+.hall-btn:hover:not(:disabled) {
+  border-color: rgba(232, 196, 140, 0.7);
+}
+
+.hall-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.hall-btn:focus-visible {
+  outline: 2px solid rgba(232, 196, 140, 0.85);
+  outline-offset: 2px;
+}
+
+.hall-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.hall-shell--session {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+
+.hall-shell--booth-wide .hall-session-layout {
+  max-width: min(72rem, 100vw);
+}
+
+.hall-shell--booth-wide .hall-session-stage {
+  min-height: 0;
+}
+
+.hall-shell--booth-wide .hall-session-chat {
+  max-height: min(40vh, 340px);
+}
+
+.hall-quick-chip {
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.hall-quick-chip:focus-visible {
+  outline: 2px solid #e8c48c;
+  outline-offset: 2px;
+}
+
+.hall-pending-ack--flash {
+  animation: hall-kime-glow 2.2s ease-in-out infinite;
+}
+
+.hall-booth-kime .hall-booth-prop {
+  filter: drop-shadow(0 0 12px rgba(232, 196, 140, 0.35));
+}
+
+@keyframes hall-kime-glow {
+  0%,
+  100% {
+    opacity: 0.88;
+  }
+  50% {
+    opacity: 1;
+    text-shadow: 0 0 14px rgba(232, 196, 140, 0.35);
+  }
+}
+
+.hall-session-layout {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.hall-session-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.hall-session-chat {
+  flex: 0 0 auto;
+  max-height: min(36vh, 300px);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.hall-chat-composer__icon {
+  min-height: 40px;
+  min-width: 40px;
+}
+
+.hall-chat-composer__send {
+  min-height: 40px;
+}
+
+.hall-typewriter-wrap {
+  min-height: 1.75em;
+}
+
+.hall-adv-ghost {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.hall-portrait-fade-in {
+  animation: hall-portrait-fade-in 0.48s ease-out both;
+}
+
+.hall-portrait-fade-out {
+  animation: hall-portrait-fade-out 0.48s ease-out both;
+}
+
+@keyframes hall-portrait-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes hall-portrait-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.hall-booth-prop__image {
+  opacity: 0.72;
+  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.45))
+    brightness(0.92);
+  mask-image: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.15) 12%,
+    black 40%,
+    black 100%
+  );
+}
+
+.hall-phase-pill {
+  margin-top: 2px;
+}
+
+.hall-session-messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tarot-card {
+    transition: opacity 0.35s ease;
+  }
+
+  .tarot-card--revealed {
+    transform: none;
+    opacity: 1;
+  }
+
+  .tarot-card--hidden {
+    animation: none;
+    opacity: 0.92;
+  }
+
+  .hall-btn:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* 疑似 Live2D: 呼吸・キャンドル・発言オーラ */
+@keyframes hall-breath {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.012);
+  }
+}
+
+@keyframes hall-candle {
+  0%,
+  100% {
+    opacity: 0.42;
+    transform: scale(1);
+  }
+  40% {
+    opacity: 0.62;
+    transform: scale(1.03);
+  }
+  70% {
+    opacity: 0.5;
+    transform: scale(0.98);
+  }
+}
+
+@keyframes hall-speak-nod {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  30% {
+    transform: translateY(2px) rotate(-0.4deg);
+  }
+  60% {
+    transform: translateY(-1px) rotate(0.35deg);
+  }
+}
+
+@keyframes hall-speak-aura {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scaleX(0.92);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scaleX(1);
+  }
+}
+
+.hall-motion-layer {
+  transition: transform 160ms ease-out;
+  will-change: transform;
+}
+
+.hall-motion--on .hall-breath {
+  animation: hall-breath 4.8s ease-in-out infinite;
+  transform-origin: 50% 70%;
+}
+
+.hall-motion--speaking .hall-breath {
+  animation:
+    hall-breath 4.8s ease-in-out infinite,
+    hall-speak-nod 1.15s ease-in-out infinite;
+}
+
+.hall-candle-glow {
+  background:
+    radial-gradient(
+      ellipse at 28% 78%,
+      rgba(255, 170, 90, 0.18),
+      transparent 42%
+    ),
+    radial-gradient(
+      ellipse at 72% 82%,
+      rgba(255, 140, 70, 0.12),
+      transparent 46%
+    ),
+    radial-gradient(
+      ellipse at 50% 100%,
+      rgba(210, 130, 60, 0.16),
+      transparent 55%
+    );
+  opacity: 0.55;
+}
+
+.hall-motion--on .hall-candle-glow {
+  animation: hall-candle 3.4s ease-in-out infinite;
+}
+
+.hall-speak-aura {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 214, 160, 0.35),
+    transparent 70%
+  );
+  opacity: 0;
+  filter: blur(8px);
+}
+
+.hall-speak-aura--on {
+  animation: hall-speak-aura 0.9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hall-motion--on .hall-breath,
+  .hall-motion--speaking .hall-breath,
+  .hall-motion--on .hall-candle-glow,
+  .hall-speak-aura--on {
+    animation: none !important;
+  }
+
+  .hall-motion-layer {
+    transition: none !important;
+  }
+
+  .hall-atmosphere,
+  .hall-curtain-layer,
+  .hall-title-screen .hall-soft-rise {
+    animation: none !important;
+  }
+
+  .hall-curtain--open {
+    transform: translateX(0) !important;
+  }
+}
+
+/* --- 館 v4: タイトル・カーテン・空気感・ADV --- */
+
+.hall-title-screen__bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 35%;
+}
+
+.hall-title-screen__veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(12, 9, 14, 0.35) 0%,
+    rgba(12, 9, 14, 0.55) 45%,
+    rgba(12, 9, 14, 0.82) 100%
+  );
+}
+
+.hall-curtain-layer {
+  background: rgba(8, 6, 12, 0.45);
+}
+
+.hall-curtain {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 52%;
+  background: linear-gradient(
+    90deg,
+    #1a0f28 0%,
+    #3d2458 42%,
+    #2a1840 100%
+  );
+  box-shadow: inset 0 0 40px rgba(120, 70, 180, 0.25);
+  transition: transform 0.55s cubic-bezier(0.45, 0, 0.2, 1);
+}
+
+.hall-curtain--left {
+  left: 0;
+  transform: translateX(0);
+  border-right: 1px solid rgba(232, 196, 140, 0.12);
+}
+
+.hall-curtain--right {
+  right: 0;
+  transform: translateX(0);
+  border-left: 1px solid rgba(232, 196, 140, 0.12);
+  background: linear-gradient(
+    270deg,
+    #1a0f28 0%,
+    #3d2458 42%,
+    #2a1840 100%
+  );
+}
+
+.hall-curtain--left.hall-curtain--open {
+  transform: translateX(-100%);
+}
+
+.hall-curtain--right.hall-curtain--open {
+  transform: translateX(100%);
+}
+
+.hall-curtain-glow {
+  position: absolute;
+  inset: 30% 20%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(180, 140, 220, 0.12) 0%,
+    transparent 70%
+  );
+  pointer-events: none;
+}
+
+.hall-atmosphere__vignette {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 120px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.hall-atmosphere__parallax {
+  position: absolute;
+  inset: 0;
+  transition: transform 0.35s ease-out;
+}
+
+.hall-atmosphere__star {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgba(232, 220, 255, 0.35);
+  box-shadow: 0 0 6px rgba(200, 180, 255, 0.25);
+  animation: hall-star-twinkle 4.5s ease-in-out infinite;
+}
+
+.hall-atmosphere__lantern {
+  position: absolute;
+  width: 14px;
+  height: 20px;
+  border-radius: 4px;
+  background: radial-gradient(
+    circle at 50% 30%,
+    rgba(255, 220, 160, 0.35),
+    rgba(80, 40, 20, 0.15)
+  );
+  filter: blur(0.5px);
+  animation: hall-lantern-flicker 5s ease-in-out infinite;
+}
+
+.hall-atmosphere__lantern--a {
+  left: 6%;
+  bottom: 22%;
+}
+
+.hall-atmosphere__lantern--b {
+  right: 8%;
+  top: 18%;
+  animation-delay: 1.8s;
+}
+
+@keyframes hall-star-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes hall-lantern-flicker {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  45% {
+    opacity: 0.65;
+  }
+  48% {
+    opacity: 0.4;
+  }
+}
+
+.hall-adv-gold {
+  color: #e8d4a4;
+  text-shadow: 0 0 12px rgba(232, 196, 140, 0.2);
+}
+
+.hall-typewriter-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  background: rgba(232, 196, 140, 0.55);
+  animation: hall-caret-blink 1s step-end infinite;
+}
+
+@keyframes hall-caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.hall-booth-enter {
+  animation: hall-booth-zoom 1.1s ease-out both;
+}
+
+@keyframes hall-booth-zoom {
+  from {
+    transform: scale(1.02);
+    filter: blur(2px);
+  }
+  to {
+    transform: scale(1);
+    filter: blur(0);
+  }
+}
+
+.hall-session-stage .hall-adv-textbox {
+  backdrop-filter: blur(4px);
+}
+
+.hall-corridor-fade {
+  animation: hall-corridor-fade 0.9s ease-out both;
+}
+
+@keyframes hall-corridor-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.hall-tarot-tray-card__art,
+.tarot-card__art {
+  filter: drop-shadow(0 2px 8px rgba(232, 196, 140, 0.12));
 }

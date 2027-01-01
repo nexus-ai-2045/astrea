@@ -70,6 +70,19 @@ const SCHEMA = `
     created_at TEXT DEFAULT (datetime('now')),
     updated_at TEXT DEFAULT (datetime('now'))
   );
+
+  CREATE TABLE IF NOT EXISTS hall_return_visits (
+    token_id TEXT PRIMARY KEY,
+    hall_session_id TEXT NOT NULL,
+    specialist_id TEXT NOT NULL,
+    summary_text TEXT NOT NULL,
+    trend_notes TEXT NOT NULL DEFAULT '',
+    handoff_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT DEFAULT (datetime('now')),
+    expires_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_hall_return_visits_session ON hall_return_visits(hall_session_id);
 `;
 
 // 統一インターフェース
@@ -196,6 +209,7 @@ export function _resetAdapterForTesting(dbPath: string = ":memory:"): void {
 const ADDITIVE_MIGRATIONS = [
   "ALTER TABLE sessions ADD COLUMN rag_approved INTEGER NOT NULL DEFAULT 0",
   "ALTER TABLE hall_sessions ADD COLUMN entry_json TEXT NOT NULL DEFAULT '{}'",
+  "ALTER TABLE hall_return_visits ADD COLUMN handoff_json TEXT NOT NULL DEFAULT '{}'",
 ];
 
 export async function ensureSchema() {
@@ -448,6 +462,7 @@ export async function updateHallSession(
     messages?: HallMessage[];
     summaries?: Record<string, string>;
     integratedAdvice?: string | null;
+    entryJson?: string;
   },
 ): Promise<HallSessionRecord | null> {
   await ensureSchema();
@@ -462,6 +477,7 @@ export async function updateHallSession(
       patch.integratedAdvice === undefined
         ? current.integratedAdvice
         : patch.integratedAdvice,
+    entryJson: patch.entryJson ?? current.entryJson,
   };
 
   const db = getAdapter();
@@ -471,6 +487,7 @@ export async function updateHallSession(
          messages_json = ?,
          summaries_json = ?,
          integrated_advice = ?,
+         entry_json = ?,
          updated_at = datetime('now')
      WHERE id = ?`,
     [
@@ -478,8 +495,78 @@ export async function updateHallSession(
       JSON.stringify(next.messages),
       JSON.stringify(next.summaries),
       next.integratedAdvice,
+      next.entryJson,
       id,
     ],
   );
   return getHallSession(id);
+}
+
+export type HallReturnVisitRecord = {
+  tokenId: string;
+  hallSessionId: string;
+  specialistId: string;
+  summaryText: string;
+  trendNotes: string;
+  handoffJson: string;
+  createdAt: string;
+  expiresAt: string;
+};
+
+function rowToHallReturnVisit(row: Record<string, unknown>): HallReturnVisitRecord {
+  return {
+    tokenId: String(row.token_id),
+    hallSessionId: String(row.hall_session_id),
+    specialistId: String(row.specialist_id),
+    summaryText: String(row.summary_text ?? ""),
+    trendNotes: String(row.trend_notes ?? ""),
+    handoffJson: String(row.handoff_json ?? "{}"),
+    createdAt: String(row.created_at ?? ""),
+    expiresAt: String(row.expires_at ?? ""),
+  };
+}
+
+export async function insertHallReturnVisit(input: {
+  tokenId: string;
+  hallSessionId: string;
+  specialistId: string;
+  summaryText: string;
+  trendNotes: string;
+  handoffJson: string;
+  expiresAt: string;
+}): Promise<void> {
+  await ensureSchema();
+  const db = getAdapter();
+  await db.execute(
+    `INSERT INTO hall_return_visits (
+      token_id, hall_session_id, specialist_id, summary_text, trend_notes, handoff_json, expires_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [
+      input.tokenId,
+      input.hallSessionId,
+      input.specialistId,
+      input.summaryText,
+      input.trendNotes,
+      input.handoffJson,
+      input.expiresAt,
+    ],
+  );
+}
+
+export async function getHallReturnVisit(
+  tokenId: string,
+): Promise<HallReturnVisitRecord | null> {
+  await ensureSchema();
+  const db = getAdapter();
+  const { rows } = await db.execute(
+    `SELECT token_id, hall_session_id, specialist_id, summary_text, trend_notes,
+            handoff_json, created_at, expires_at
+     FROM hall_return_visits WHERE token_id = ?`,
+    [tokenId],
+  );
+  if (rows.length === 0) return null;
+  const row = rowToHallReturnVisit(rows[0]);
+  const exp = Date.parse(row.expiresAt);
+  if (Number.isFinite(exp) && Date.now() > exp) return null;
+  return row;
 }

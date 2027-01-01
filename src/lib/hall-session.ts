@@ -7,6 +7,7 @@ import {
   type BigFiveAnswers,
   type BigFiveScores,
 } from "./big-five";
+import { hallEffectiveTargetTurns } from "./hall/hall-extension-sets";
 import {
   parseEntryJson,
   type HallEntryExtras,
@@ -18,7 +19,7 @@ import {
 } from "./hall-specialists";
 import { calculateSaju, type SajuResult } from "./saju";
 
-export const HALL_TARGET_TURNS = 5;
+export { HALL_TARGET_TURNS } from "./hall/sessionPhases";
 
 export type BloodType = "A" | "B" | "O" | "AB" | "unknown";
 
@@ -99,6 +100,7 @@ export type HallPublicSession = {
   integratedAdvice: string | null;
   turnCountBySpecialist: Record<HallSpecialistId, number>;
   specialist: ReturnType<typeof getHallSpecialist>;
+  targetTurns: number;
 };
 
 export function countTurnsBySpecialist(
@@ -152,6 +154,8 @@ export function buildPublicHallSession(input: {
   for (const [k, v] of Object.entries(input.summaries)) {
     if (isHallSpecialistId(k)) summaries[k] = v;
   }
+  const entry = parseEntryJson(input.entryJson);
+  const targetTurns = hallEffectiveTargetTurns(entry.extensionSets);
   return {
     id: input.id,
     birthDate: input.birthDate,
@@ -160,12 +164,13 @@ export function buildPublicHallSession(input: {
     activeSpecialist,
     saju,
     bigFive,
-    entry: parseEntryJson(input.entryJson),
+    entry,
     messages,
     summaries,
     integratedAdvice: input.integratedAdvice,
     turnCountBySpecialist: countTurnsBySpecialist(messages),
     specialist: getHallSpecialist(activeSpecialist),
+    targetTurns,
   };
 }
 

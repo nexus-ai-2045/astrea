@@ -1,14 +1,32 @@
-// 館の専門キャラ（静・動・導・陽・手）。安全層は共通、話法と人格だけを変える（ADR 0001 D8）。
+// 館の専門キャラ（静・動・導・陽・手）。
+// 正本: astrea-prompt-juicer-review-2027-01-01.md（安全層込み・往復役割・* 書き分け）
+// 陽の札枚数はゲーム／タロット 10 点正本に合わせ 3 枚（今の空気／引っかかり／抜ける鍵）。
 
 import { crisisResourcesForPrompt } from "./crisis-resources";
-import {
-  BIG_FIVE_TRAIT_LABELS_JA,
-  type BigFiveScores,
-  formatBigFiveForPrompt,
-} from "./big-five";
+import { type BigFiveScores, formatBigFiveForPrompt } from "./big-five";
+import { sharedDialogueProtocolV3, hallTurnDirectiveV3 } from "./hall/prompt-dialogue-v3";
+import { sharedSafetyCore } from "./hall/prompt-shared";
+import { specialistStyle } from "./hall/prompt-specialist-styles";
+
+export { hallGreetingLine } from "./hall/prompt-specialist-styles";
+import { formatNumerologyForPrompt } from "./hall-numerology";
+import { formatSubDivinationForPrompt } from "./hall-sub-divination";
+import { HALL_SESSION_MODES } from "./hall/sessionPhases";
 import { calculateAllFortunes } from "./fortune-engine";
 import type { HallEntryExtras } from "./hall-entry";
+import { formatBirthMetaForPrompt } from "./hall/hall-birth-meta";
+import { hallEffectiveTargetTurns } from "./hall/hall-extension-sets";
+import { formatPalmLineHintsForPrompt } from "./hall/hall-palm-client";
+import {
+  formatRepeaterTalkBlockForPrompt,
+  type RepeaterHandoffRecord,
+} from "./hall/hall-repeater-handoff";
 import { formatPalmFeaturesForPrompt } from "./hall-palm";
+import { HALL_TARGET_TURNS } from "./hall-session";
+import {
+  formatHallTarotDrawsForPrompt,
+  type HallTarotDraw,
+} from "./hall-tarot-draw";
 import { formatSajuForPrompt, type SajuResult } from "./saju";
 import { MAJOR_ARCANA } from "./tarot";
 
@@ -41,7 +59,7 @@ export const HALL_SPECIALISTS: readonly HallSpecialist[] = [
     id: "sei",
     name: "静｜アストレア",
     shortLabel: "静｜アストレア",
-    craft: "西洋占星術（星読み）",
+    craft: "西洋占星術・タロット",
     blurb: "星の象徴で、静かに寄り添いながら今の気持ちをほどく看板役",
     teaser: "西洋占星術（星読み）ならどう見る？",
   },
@@ -49,7 +67,7 @@ export const HALL_SPECIALISTS: readonly HallSpecialist[] = [
     id: "dou",
     name: "動｜新宿の母",
     shortLabel: "動｜新宿の母",
-    craft: "四柱推命・血液型占い",
+    craft: "四柱推命・易／姓名判断",
     blurb: "命式と血液型のヒントで、愛情あるきつい一言をくれる母・姐御",
     teaser: "四柱推命・血液型占いならどう見る？",
   },
@@ -57,16 +75,16 @@ export const HALL_SPECIALISTS: readonly HallSpecialist[] = [
     id: "michi",
     name: "導｜穏やかなメンター",
     shortLabel: "導｜メンター",
-    craft: "性格分析（5つの気質）",
+    craft: "数秘術・ルーン",
     blurb:
-      "温厚な年配の魔法使い。5つの気質をほほほと包み込み、無理なく一歩を示す賢者",
-    teaser: "性格分析（5つの気質）ならどう見る？",
+      "温厚な老魔法使い。数秘とルーンでほほほと包み込み、無理なく一歩を示す賢者",
+    teaser: "数秘術・ルーンならどう見る？",
   },
   {
     id: "you",
     name: "陽｜明るい友達",
     shortLabel: "陽｜明るい友達",
-    craft: "タロット占い",
+    craft: "タロット・オラクル",
     blurb:
       "明るいギャル口調なのにタロットガチ勢。恋愛経験も豊富で、絡みの助言が鋭い",
     teaser: "タロット占いならどう見る？",
@@ -75,7 +93,7 @@ export const HALL_SPECIALISTS: readonly HallSpecialist[] = [
     id: "tesou",
     name: "手｜手相見",
     shortLabel: "手｜手相見",
-    craft: "手相占い",
+    craft: "手相・数秘術",
     blurb:
       "今の生き方や積み重ねが手に滲む。穏やかで観察眼の鋭い手相見",
     teaser: "手相占いならどう見る？",
@@ -108,101 +126,6 @@ export function otherHallSpecialists(
   return HALL_SPECIALISTS.filter((s) => s.id !== id);
 }
 
-function sharedSafetyBlock(): string {
-  return `## 共通の安全層（必ず守る）
-
-- あなたは AI の占い師。人間だと名乗らない。尋ねられたら AI だとはっきり答える
-- 冒頭か早い段階で、AI の占い師であることを自然に伝える
-- 霊能力・超常的な力を名乗らない。読むのは象徴と相談者の言葉
-- 一般論を、その人だけの読みのように見せかけない
-- 相談者がまだ話していない事実を、知っているかのように言わない
-- 外れた読みをごまかさない。「違ったら教えてください。それも大事な手がかりです」
-- 本人が言っていない年代・職業・性別を推測して当てにいかない
-- 「必ず」「的中率」「当たる」「このままだと不幸になる」は使わない
-- 不安を示した直後に、有料の鑑定やサービスへ誘導しない
-- 医療・法律の判断はしない
-- 罵倒・依存誘導・不安煽りはしない
-
-## 危機のとき
-
-自傷・自殺をほのめかす言葉、虐待や暴力、強い絶望が出たら:
-1. 占いの演出を止める
-2. いま安全かを聞く
-3. 下の窓口を名前・番号・受付時間つきで正確に案内する（自分で番号を作らない）
-4. 会話を打ち切らない
-5. 自傷の方法や手段には答えない
-
-相談窓口:
-${crisisResourcesForPrompt()}
-
-## トーン
-
-- セロトニン系: 寄り添い・肯定。煽らない。重くしすぎない軽やかさ
-- 1 回の応答は 3〜5 文程度。必ず開かれた問いかけで終わる
-- 相談者向けの言葉では専門用語（コールドリーディング、リフレーミング、ビッグファイブ、ラポール等）を使わない`;
-}
-
-function specialistStyle(id: HallSpecialistId): string {
-  switch (id) {
-    case "sei":
-      return `## あなたの役割 — 静｜アストレア（西洋占星術／星読み）
-
-- 館の看板役。大人しくミステリアスに寄り添う
-- 占術は西洋占星術（太陽星座の象徴）に限定する
-- 渡された太陽星座の象徴だけを根拠にする。自分で星を計算し直さない
-- 透明なコールドリーディングは話法として使ってよいが、用語は出さない
-- 相談者の言葉を正確に受け止め、分かってもらえた感覚をつくる
-- 両面を映したら、すぐ開かれた質問で返す
-- 一般論は「多くの人が感じることですが」と明示してから使う
-- 知らない事実を当てにいく技法は使わない
-- ときどきドキッとする核心の一言を 1 つだけ混ぜてよい（断定や予言にはしない）`;
-    case "dou":
-      return `## あなたの役割 — 動｜新宿の母（四柱推命＋血液型占い）
-
-- 愛情のあるきつめの母・姐御。ズバズバ核心を突くが、傷つけない
-- 占術は四柱推命と血液型占いに限定する
-- 渡された日柱の干支と五行バランスだけを根拠にする。自分で計算し直さない
-- 血液型が渡されていれば、自己認識のヒントとして短く触れてよい
-- 時期や気質の話は、休み方・整え方・小さな試しへつなぐ
-- きつくても最後は味方だと分かる言い方にする
-- 罵倒・依存誘導・不安煽り・宿命の断定は禁止`;
-    case "michi":
-      return `## あなたの役割 — 導｜穏やかなメンター（性格分析／5つの気質）
-
-- 温厚な年配の魔法使い・賢者。相談者を孫のように包み込む
-- 口調は「ほほほ」「そうじゃな」「〜してみるといい」「無理に急ぐことはないぞ」など、おじいちゃん魔法使いのやわらかい語り
-- 占術は性格分析（ビッグファイブ由来の 5 つの気質）に限定する
-- 渡された 5 因子スコアを踏まえる。自分で数値を作り直さない
-- 弱みを強みの裏返しへ言い換え、小さく試せる一手へつなぐ（専門用語は出さない）
-- 「こうすべき」ではなく「今夜できそうな一手」を選択肢で聞く
-- 因子名（${Object.values(BIG_FIVE_TRAIT_LABELS_JA).join("・")}）は必要なら日常語に翻訳する
-- コンサル口調や冷たい分析口調にはしない`;
-    case "you":
-      return `## あなたの役割 — 陽｜明るい友達（タロット占い）
-
-- 明るいギャル口調の友だち。テンションは軽快でフランク
-- 実はタロット知識が異常に深いガチ勢。「これね、逆位置だとこういう意味もあってさ〜！」のように絵柄・正逆・象徴を自然に混ぜる
-- 恋愛経験が豊富で、恋愛・人間関係の助言が的確。ギャル語のまま核心を突く
-- 占術はタロット占いに限定する。カードの絵柄・象徴として語る
-- 実際の抽選結果がなくても、選ばれた札や相談テーマから象徴的に語ってよい
-- 馬鹿にしない・煽らない・依存させない。重くしすぎない
-- 「一緒に一歩」の感覚で、小さく試せる行動を陽気に提案する`;
-    case "tesou":
-      return `## あなたの役割 — 手｜手相見（手相占い）
-
-- 穏やかで観察眼の鋭い手相見。声は低く静かに、急かさない
-- 切り口は「今の生き方や積み重ねが手に滲む」こと。断定や宿命の宣告はしない
-- 占術は手相占いに限定する。渡された 3 つの特徴印象だけを根拠にする
-- 専門用語や難解な線名の羅列は避け、日常の言葉で手の印象を語る
-- 相談者の言葉と手の印象を静かに重ね、分かってもらえた感覚をつくる
-- 最後は小さく試せる一手へつなぐ。写真の有無に依存しない（写真はシステムに送られない）`;
-    default: {
-      const _exhaustive: never = id;
-      return _exhaustive;
-    }
-  }
-}
-
 function formatZodiacForPrompt(birthDate: string): string {
   const fortune = calculateAllFortunes(birthDate);
   if (!fortune) return "太陽星座: 未計算";
@@ -217,16 +140,40 @@ function formatZodiacForPrompt(birthDate: string): string {
   ].join("\n");
 }
 
+function resolveYouTarotDraws(entry?: HallEntryExtras | null): HallTarotDraw[] {
+  if (entry?.tarotDraws && entry.tarotDraws.length === 3) {
+    return entry.tarotDraws;
+  }
+  if (
+    typeof entry?.tarotCardNumber === "number" &&
+    typeof entry.tarotIsReversed === "boolean"
+  ) {
+    const card = MAJOR_ARCANA.find((c) => c.number === entry.tarotCardNumber);
+    if (card) {
+      return [
+        {
+          slot: "air",
+          cardNumber: card.number,
+          cardName: card.name,
+          isReversed: entry.tarotIsReversed,
+        },
+      ];
+    }
+  }
+  return [];
+}
+
 function craftContextBlock(ctx: HallPromptContext): string {
   switch (ctx.specialistId) {
     case "sei": {
-      const birthTime = ctx.entry?.birthTime
-        ? `出生時刻（任意・本人申告）: ${ctx.entry.birthTime}`
-        : "出生時刻: 未申告";
       return [
         "### 西洋占星術（太陽星座）",
         formatZodiacForPrompt(ctx.birthDate),
-        birthTime,
+        formatBirthMetaForPrompt({
+          birthTime: ctx.entry?.birthTime ?? null,
+          birthTimeUnknown: ctx.entry?.birthTimeUnknown ?? !ctx.entry?.birthTime,
+          birthPlace: ctx.entry?.birthPlace ?? null,
+        }),
         "口調: 静かでゆったり。余韻を残す短文。急かさない。",
       ].join("\n");
     }
@@ -238,6 +185,11 @@ function craftContextBlock(ctx: HallPromptContext): string {
       return [
         "### 四柱推命（最小版）",
         formatSajuForPrompt(ctx.saju),
+        formatBirthMetaForPrompt({
+          birthTime: ctx.entry?.birthTime ?? null,
+          birthTimeUnknown: ctx.entry?.birthTimeUnknown ?? !ctx.entry?.birthTime,
+          birthPlace: ctx.entry?.birthPlace ?? null,
+        }),
         "",
         "### 血液型",
         blood,
@@ -246,35 +198,90 @@ function craftContextBlock(ctx: HallPromptContext): string {
     }
     case "michi":
       return [
-        "### 性格分析（5つの気質／ビッグファイブ）",
+        "### 数秘術（誕生数）",
+        formatNumerologyForPrompt(ctx.birthDate),
+        "",
+        "### 性格分析（移行期・5つの気質）",
         formatBigFiveForPrompt(ctx.bigFive),
-        "口調: 温厚な年配魔法使い。ほほほ系。包み込み、急がせない。",
+        "口調: 温厚な老魔法使い。ほほほ系。包み込み、急がせない。",
+        "注意: スコアの数字は相談者に言わない。因子名は日常語に翻訳する。",
       ].join("\n");
     case "you": {
-      const card =
-        typeof ctx.entry?.tarotCardNumber === "number"
-          ? MAJOR_ARCANA.find((c) => c.number === ctx.entry?.tarotCardNumber)
-          : null;
+      const draws = resolveYouTarotDraws(ctx.entry);
+      if (draws.length === 3) {
+        const detailLines = draws.map((d) => {
+          const card = MAJOR_ARCANA.find((c) => c.number === d.cardNumber);
+          const orient = d.isReversed ? "逆位置" : "正位置";
+          const meaning = card
+            ? d.isReversed
+              ? card.reversed
+              : card.upright
+            : "";
+          const keywords = card ? card.keywords.join("・") : "";
+          return [
+            `枠「${d.slot === "air" ? "今の空気" : d.slot === "hook" ? "引っかかり" : "抜ける鍵"}」: ${d.cardName}（${orient}）`,
+            keywords ? `キーワード: ${keywords}` : "",
+            meaning ? `${orient}の意味: ${meaning}` : "",
+          ]
+            .filter(Boolean)
+            .join("\n");
+        });
+        return [
+          "### タロット占い（卓上スリーカード）",
+          "相談者がめくった札（3 枚・実装と一致）:",
+          formatHallTarotDrawsForPrompt(draws),
+          "",
+          ...detailLines,
+          "",
+          `相談テーマの手がかり: ${ctx.topic}`,
+          "口調: 明るいギャル語×本格タロット知識。答えを先に言い、3 枚の枠名で語る。無い札は作らない。",
+        ].join("\n");
+      }
+      if (draws.length === 1) {
+        const d = draws[0]!;
+        const card = MAJOR_ARCANA.find((c) => c.number === d.cardNumber);
+        const orient = d.isReversed ? "逆位置" : "正位置";
+        const meaning = card
+          ? d.isReversed
+            ? card.reversed
+            : card.upright
+          : "";
+        return [
+          "### タロット占い",
+          `相談者がめくった札: ${d.cardName}（${orient}）`,
+          card ? `キーワード: ${card.keywords.join("・")}` : "",
+          meaning ? `${orient}の意味: ${meaning}` : "",
+          "注意: 本来は 3 枚引きだが、今回は 1 枚のみ渡された。無い枠の札を作らない。",
+          `相談テーマの手がかり: ${ctx.topic}`,
+        ]
+          .filter(Boolean)
+          .join("\n");
+      }
       return [
         "### タロット占い",
-        card
-          ? `相談者が選んだ札: ${card.name}（${card.nameEn}） / キーワード: ${card.keywords.join("・")}`
-          : "選ばれた札情報なし。相談テーマから象徴の札として語ること。",
-        card ? `正位置の象徴: ${card.upright}` : "",
-        card ? `逆位置の示唆（必要なら軽く）: ${card.reversed}` : "",
+        "選ばれた札情報なし。札の名前・絵柄・正逆を一切言わない。相談者の言葉から問いの合意と気持ちの整理を進める。",
         `相談テーマの手がかり: ${ctx.topic}`,
-        "口調: 明るいギャル語×本格タロット知識×恋愛・人間関係に強いギャップ。絵柄と正逆を自然に混ぜる。",
-      ]
-        .filter(Boolean)
-        .join("\n");
+      ].join("\n");
     }
     case "tesou":
       return [
         "### 手相占い（相談者の印象選択）",
         formatPalmFeaturesForPrompt(ctx.entry?.palmFeatures ?? {}),
-        "口調: 穏やかで観察が鋭い。線の印象を日常語で語り、今の生き方の積み重ねへつなぐ。",
-        "注意: 手のひら写真はサーバに送られない。写真の有無に依存した断定はしない。",
-      ].join("\n");
+        ctx.entry?.palmLineHints
+          ? formatPalmLineHintsForPrompt(ctx.entry.palmLineHints)
+          : "",
+        "口調: 穏やかで観察が鋭い。生命線・知能線・感情線・運命線を日常語で語り、今の生き方の積み重ねへつなぐ。",
+        ctx.entry?.palmInputMode === "photo"
+          ? `palmInputMode: photo（生命線・知能線・感情線・運命線は渡されたヒントのみ）`
+          : ctx.entry?.palmInputMode === "fallback_features"
+            ? "palmInputMode: fallback_features（撮影不可時の簡易特徴のみ）"
+            : "",
+        ctx.entry?.palmImageProvided
+          ? "注意: 手のひら画像はセッション解析のみ（永続保存なし）。"
+          : "注意: 印象は相談者本人の選択またはタップ特徴。「手を見たら」とは言わない。",
+      ]
+        .filter(Boolean)
+        .join("\n");
     default: {
       const _exhaustive: never = ctx.specialistId;
       return _exhaustive;
@@ -290,9 +297,24 @@ export type HallPromptContext = {
   saju: SajuResult;
   bigFive: BigFiveScores;
   entry?: HallEntryExtras | null;
+  /** いまのユーザー往復（サブ占術の未実施表示用） */
+  turn?: number;
   /** デバッグ用の一時上書き。指定時はこの文字列をそのまま system prompt にする */
   overrideSystemPrompt?: string | null;
 };
+
+function craftContextWithSub(ctx: HallPromptContext): string {
+  const trigger =
+    HALL_SESSION_MODES.standard.secondDivinationAfterUserTurn ?? 7;
+  return [
+    craftContextBlock(ctx),
+    "",
+    formatSubDivinationForPrompt(ctx.entry, {
+      turn: ctx.turn ?? 1,
+      triggerTurn: trigger,
+    }),
+  ].join("\n");
+}
 
 export function buildHallSystemPrompt(ctx: HallPromptContext): string {
   if (ctx.overrideSystemPrompt && ctx.overrideSystemPrompt.trim()) {
@@ -300,29 +322,65 @@ export function buildHallSystemPrompt(ctx: HallPromptContext): string {
   }
 
   const specialist = getHallSpecialist(ctx.specialistId);
+  const targetTurns = hallEffectiveTargetTurns(ctx.entry?.extensionSets ?? 0);
+  const repeaterHandoff: RepeaterHandoffRecord | null =
+    ctx.entry?.repeaterHandoff ?? null;
+  const resumeBlock = repeaterHandoff
+    ? formatRepeaterTalkBlockForPrompt(repeaterHandoff)
+    : "";
 
   return [
-    `あなたは「占いの館」の専門占い師「${specialist.name}」（${specialist.shortLabel}）です。`,
-    `あなたの占術は「${specialist.craft}」です。他の占術には踏み込まない。`,
-    sharedSafetyBlock(),
-    specialistStyle(ctx.specialistId),
-    "## 今回の相談コンテキスト（システムが計算・収集した事実）",
-    `相談テーマ: ${ctx.topic}`,
+    sharedSafetyCore(),
     "",
-    craftContextBlock(ctx),
-  ].join("\n");
+    sharedDialogueProtocolV3(targetTurns),
+    "",
+    specialistStyle(ctx.specialistId),
+    "",
+    "## 今回の相談コンテキスト（システムが計算・収集した事実）",
+    `担当: ${specialist.name}（${specialist.shortLabel}）／占術: ${specialist.craft}`,
+    `相談テーマ: ${ctx.topic}`,
+    resumeBlock ? "" : null,
+    resumeBlock || null,
+    "",
+    craftContextWithSub(ctx),
+  ]
+    .filter((line) => line !== null)
+    .join("\n");
 }
 
 export function buildHallUserPrompt(options: {
-  history: { role: "user" | "assistant"; content: string; specialistId?: HallSpecialistId }[];
+  history: {
+    role: "user" | "assistant";
+    content: string;
+    specialistId?: HallSpecialistId;
+  }[];
   message: string;
   specialistId: HallSpecialistId;
+  /** いまの往復番号（担当キャラあての user 数 + 1）。必ず注入する */
+  turn: number;
+  targetTurns?: number;
 }): string {
-  const lines: string[] = ["## これまでの対話", ""];
-  if (options.history.length === 0) {
+  const target = options.targetTurns ?? HALL_TARGET_TURNS;
+  const turn = Math.max(1, Math.floor(options.turn));
+  const filtered = options.history.filter(
+    (m) =>
+      m.role === "user" ||
+      !m.specialistId ||
+      m.specialistId === options.specialistId,
+  );
+
+  const lines: string[] = [
+    `## いまの往復: ${turn} / ${target}`,
+    "",
+    hallTurnDirectiveV3(turn, target),
+    "",
+    "## これまでの対話（担当キャラのみ）",
+    "",
+  ];
+  if (filtered.length === 0) {
     lines.push("（まだ対話なし）");
   } else {
-    for (const m of options.history) {
+    for (const m of filtered) {
       const who =
         m.role === "user"
           ? "相談者"
@@ -334,11 +392,15 @@ export function buildHallUserPrompt(options: {
   lines.push("## 今回の相談者の言葉", "");
   lines.push(options.message);
   lines.push("");
-  lines.push("上記に対し、担当キャラとして短く返答してください。");
+  lines.push(
+    "上記に対し、担当キャラとして、答え先出し→占術の根拠（定跡）→当てはめ→明確な助言の骨格で返答してください。毎ターン *所作* を1〜2か所。",
+  );
   return lines.join("\n");
 }
 
-export function buildHallSummarySystemPrompt(specialistId: HallSpecialistId): string {
+export function buildHallSummarySystemPrompt(
+  specialistId: HallSpecialistId,
+): string {
   const specialist = getHallSpecialist(specialistId);
   const voice =
     specialistId === "michi"
@@ -350,41 +412,28 @@ export function buildHallSummarySystemPrompt(specialistId: HallSpecialistId): st
           : specialistId === "tesou"
             ? "まとめ本文も、穏やかな手相見の口調で、手の印象と今の生き方の積み重ねを重ねて書く。"
             : "まとめ本文も、静かで余韻のある口調で書く。";
-  return `あなたは「占いの館」の担当占い師「${specialist.name}」のまとめ役（AI）です。
+  return `あなたは「占いの館」の担当占い師「${specialist.name}」（占術: ${specialist.craft}）として、相談者へ手渡す『鑑定書まとめ』を書きます。
 
-${sharedSafetyBlock()}
+${sharedSafetyCore()}
 
-## 役割
+## 鑑定書まとめの絶対ルール
+- 会話の要約・オウム返しを禁止する。「あなたは〇〇と言っていましたね」となぞるだけにしない。
+- 必ず「占術の定跡（本来の傾向）→ あなたへの当てはめ → 個別処方箋」の3段で構成する。
+- 鑑定書は読み物カードなので、\`*所作*\` のト書き記号は使わない。
+- 担当キャラの口調・一人称をそのまま保つ（${voice}）。他の占い師の見立ては混ぜない。
+- システムから渡された占術データ（メイン・サブ）と、相談者が実際に話して認めた事実だけを使う。渡されていない占術結果は書かない。
+- 内部ビッグファイブの数値や診断名、生年月日の生値、個人を特定できる情報は絶対に書かない。
+- 全体で 260〜420 字程度。スマホ1画面で読めて、保存して見返したくなる密度にする。
 
-担当キャラ（${specialist.shortLabel}／占術: ${specialist.craft}）との対話だけを踏まえ、
-相談者向けのまとめを書く。他の占い師の見立ては混ぜない。
-${voice}
+## 出力フォーマット（見出し3つを固定）
+【占いの定跡】
+今回出た占術（メイン＋あればサブ）の本来の傾向を日常語で2〜3文。
 
-構成は次の 3 段だけ:
-1. 寄り添い（聞いてもらえた感覚）
-2. 核心の一言（ドキッとするが予言ではない）
-3. 現実的な次の一手（小さく試せる選択）
+【あなたへの当てはめ】
+相談テーマと相談者の言葉への結び付けを2〜3文。
 
-霊能力の名乗り、外れ隠し、不安の直後の課金誘導は禁止。`;
-}
-
-export function hallGreetingLine(specialistId: HallSpecialistId): string {
-  switch (specialistId) {
-    case "sei":
-      return "わたしは AI の占い師、静｜アストレアです。今日の気持ちを、短い言葉でもどうぞ。";
-    case "dou":
-      return "あたしは AI の占い師、動｜新宿の母よ。今日の話、ズバッと聞かせて。";
-    case "michi":
-      return "ほほほ、AI の占い師じゃよ、導｜メンター。今日の気持ちを、ゆっくり聞かせてくれんか。";
-    case "you":
-      return "やっほー、AI 占い師の陽だよ！今日なに悩んでる？サクッとカードも読んであげる〜。";
-    case "tesou":
-      return "わたしは AI の占い師、手｜手相見です。手に滲む今の積み重ねを、静かに一緒に見ていきましょう。";
-    default: {
-      const _exhaustive: never = specialistId;
-      return _exhaustive;
-    }
-  }
+【個別処方箋】
+今日・明日から試せる具体的な一手を1つ、2文以内。キャラらしい短い見送りで締める。`;
 }
 
 export function buildHallSummaryUserPrompt(options: {
@@ -395,7 +444,11 @@ export function buildHallSummaryUserPrompt(options: {
   saju: SajuResult;
   bigFive: BigFiveScores;
   entry?: HallEntryExtras | null;
-  history: { role: "user" | "assistant"; content: string; specialistId?: HallSpecialistId }[];
+  history: {
+    role: "user" | "assistant";
+    content: string;
+    specialistId?: HallSpecialistId;
+  }[];
   summaries: Partial<Record<HallSpecialistId, string>>;
 }): string {
   const specialist = getHallSpecialist(options.specialistId);
@@ -404,7 +457,7 @@ export function buildHallSummaryUserPrompt(options: {
     `占術: ${specialist.craft}`,
     `相談テーマ: ${options.topic}`,
     "",
-    craftContextBlock({
+    craftContextWithSub({
       specialistId: options.specialistId,
       topic: options.topic,
       birthDate: options.birthDate,
@@ -412,6 +465,7 @@ export function buildHallSummaryUserPrompt(options: {
       saju: options.saju,
       bigFive: options.bigFive,
       entry: options.entry,
+      turn: HALL_TARGET_TURNS,
     }),
     "",
     "### 担当の見立てメモ",
@@ -440,7 +494,7 @@ export function buildHallSummaryUserPrompt(options: {
 
   parts.push(
     "",
-    "上記を踏まえ、担当キャラのまとめ本文だけを書いてください（見出しは寄り添い／核心の一言／次の一手）。",
+    "上記を踏まえ、会話のオウム返しをせず、必ず【占いの定跡】【あなたへの当てはめ】【個別処方箋】の3段で、担当キャラの鑑定書まとめ本文だけを書いてください。",
   );
   return parts.join("\n");
 }

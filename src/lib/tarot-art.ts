@@ -1,29 +1,46 @@
-// タロット図案の差し替え機構。
-//
-// 大アルカナ 22 枚の図案は一度に揃わない。MJ で作った試作は消失し、作り直しになった
-// (2026-08-02 全ドライブ・git 履歴を捜索して不在を確認)。
-// 揃うまで待つと機能全体が止まるので、**出来た札から順に差し替えられる**形にする。
-//
-// 使い方:
-//   1. public/images/tarot/ に <2桁ゼロ埋め>.webp を置く (例 17.webp = 星)
-//   2. 下の AVAILABLE_TAROT_ART にその番号を足す
-//   3. 画像がある札だけ画像で描画され、無い札は現行の CSS デザインのままになる
-//
-// 一覧を手で持つのは、ビルド時に public/ を走査できない (クライアント側で動くため)
-// のと、置いただけの未完成画像が勝手に出るのを防ぐため。
+// 大アルカナ 22 枚 — public/images/tarot/deck/ の実カード表と 1:1 対応。
+// 逆位置は UI 側で rotate-180。未対応番号のみ CSS フォールバック。
 
-/**
- * 図案が用意できた大アルカナの番号。
- *
- * 空 = 全札が CSS デザイン。図案を追加したらここに番号を足す。
- */
-export const AVAILABLE_TAROT_ART: number[] = [];
+const TAROT_DECK_FILENAMES: readonly string[] = [
+  "00-the-fool.webp",
+  "01-the-magician.webp",
+  "02-the-high-priestess.webp",
+  "03-the-empress.webp",
+  "04-the-emperor.webp",
+  "05-the-hierophant.webp",
+  "06-the-lovers.webp",
+  "07-the-chariot.webp",
+  "08-strength.webp",
+  "09-the-hermit.webp",
+  "10-wheel-of-fortune.webp",
+  "11-justice.webp",
+  "12-the-hanged-man.webp",
+  "13-death.webp",
+  "14-temperance.webp",
+  "15-the-devil.webp",
+  "16-the-tower.webp",
+  "17-the-star.webp",
+  "18-the-moon.webp",
+  "19-the-sun.webp",
+  "20-judgement.webp",
+  "21-the-world.webp",
+] as const;
 
-/** public 配下の図案パス。未用意なら null を返し、呼び出し側は CSS へ落とす。 */
-export function tarotArtSrc(cardNumber: number): string | null {
+/** 図案が deck に揃っている大アルカナ（0〜21） */
+export const AVAILABLE_TAROT_ART: number[] = TAROT_DECK_FILENAMES.map(
+  (_, i) => i,
+);
+
+export function tarotDeckFilename(cardNumber: number): string | null {
   if (!Number.isInteger(cardNumber) || cardNumber < 0 || cardNumber > 21) {
     return null;
   }
-  if (!AVAILABLE_TAROT_ART.includes(cardNumber)) return null;
-  return `/images/tarot/${String(cardNumber).padStart(2, "0")}.webp`;
+  return TAROT_DECK_FILENAMES[cardNumber] ?? null;
+}
+
+/** deck 配下の図案パス。範囲外のみ null（CSS へフォールバック）。 */
+export function tarotArtSrc(cardNumber: number): string | null {
+  const file = tarotDeckFilename(cardNumber);
+  if (!file) return null;
+  return `/images/tarot/deck/${file}`;
 }

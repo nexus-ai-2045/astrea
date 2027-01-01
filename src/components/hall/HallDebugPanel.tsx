@@ -16,6 +16,7 @@ import {
   type HallBgSource,
   type HallRosterMode,
 } from "@/lib/hall-prototype";
+import type { HallMotionSettings } from "@/lib/hall-motion";
 import type { HallPublicSession } from "@/lib/hall-session";
 import {
   type HallSpecialist,
@@ -41,11 +42,16 @@ type HallDebugPanelProps = {
   currentTurn: number;
   overrideSystemPrompt: string;
   debugSnapshot: HallDebugSnapshot;
+  motionSettings: HallMotionSettings;
+  ttsEnabled: boolean;
+  isSpeaking: boolean;
   onSpecialistChange: (id: HallSpecialistId) => void;
   onAvatarModeChange: (mode: AvatarMode) => void;
   onAppearanceChange: (next: HallAppearance) => void;
   onBgSourceChange: (next: HallBgSource) => void;
   onRosterModeChange: (next: HallRosterMode) => void;
+  onMotionSettingsChange: (next: HallMotionSettings) => void;
+  onTtsEnabledChange: (next: boolean) => void;
   onJumpTurn: (turns: number) => void;
   onOverrideSystemPromptChange: (value: string) => void;
   onApplyPreset: (preset: {
@@ -89,11 +95,16 @@ export default function HallDebugPanel({
   currentTurn,
   overrideSystemPrompt,
   debugSnapshot,
+  motionSettings,
+  ttsEnabled,
+  isSpeaking,
   onSpecialistChange,
   onAvatarModeChange,
   onAppearanceChange,
   onBgSourceChange,
   onRosterModeChange,
+  onMotionSettingsChange,
+  onTtsEnabledChange,
   onJumpTurn,
   onOverrideSystemPromptChange,
   onApplyPreset,
@@ -275,6 +286,50 @@ export default function HallDebugPanel({
               オフ
             </button>
           </div>
+        </div>
+
+        <div className="space-y-1">
+          <p className="text-[#cbb89a]">疑似 Live2D モーション</p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={`border px-2 py-1 ${toggleClass(motionSettings.enabled)}`}
+              onClick={() => onMotionSettingsChange({ enabled: true })}
+            >
+              オン
+            </button>
+            <button
+              type="button"
+              className={`border px-2 py-1 ${toggleClass(!motionSettings.enabled)}`}
+              onClick={() => onMotionSettingsChange({ enabled: false })}
+            >
+              オフ
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <p className="text-[#cbb89a]">TTS（セリフ読み上げ）</p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={`border px-2 py-1 ${toggleClass(ttsEnabled)}`}
+              onClick={() => onTtsEnabledChange(true)}
+            >
+              オン
+            </button>
+            <button
+              type="button"
+              className={`border px-2 py-1 ${toggleClass(!ttsEnabled)}`}
+              onClick={() => onTtsEnabledChange(false)}
+            >
+              オフ
+            </button>
+          </div>
+          <p className="text-[11px] text-[#b9a78a]">
+            状態: {isSpeaking ? "読み上げ中" : "停止"} / プロバイダ: Web Speech
+            API（差し替え可能）
+          </p>
         </div>
       </div>
 

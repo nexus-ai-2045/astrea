@@ -19,10 +19,22 @@ function sampleSession(): HallPublicSession {
     bigFive: scoreBigFive(neutralBigFiveAnswers()),
     entry: {
       birthTime: null,
+      birthTimeUnknown: false,
+      birthPlace: null,
       tarotCardNumber: null,
+      tarotIsReversed: null,
       tarotCardName: null,
+      tarotDraws: null,
       lightChoices: {},
       palmFeatures: {},
+      subDivination: null,
+      palmLineHints: null,
+      palmImageProvided: false,
+      extensionSets: 0,
+      resumeContext: null,
+      palmInputMode: null,
+      repeaterHandoff: null,
+      visitorNickname: null,
     },
     messages: [
       {
@@ -46,14 +58,15 @@ function sampleSession(): HallPublicSession {
       tesou: 0,
     },
     specialist: getHallSpecialist("sei"),
+    targetTurns: 10,
   };
 }
 
 describe("館デバッグ往復ジャンプ", () => {
-  it("1〜5 に丸める", () => {
+  it("1〜10 に丸める", () => {
     expect(clampDebugTurnJump(0)).toBe(1);
     expect(clampDebugTurnJump(3.9)).toBe(3);
-    expect(clampDebugTurnJump(99)).toBe(5);
+    expect(clampDebugTurnJump(99)).toBe(10);
   });
 
   it("担当キャラの往復だけを差し替える", () => {
