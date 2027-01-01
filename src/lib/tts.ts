@@ -112,8 +112,39 @@ export class HallApiTtsProvider implements TtsProvider {
   readonly label = "Hall TTS API";
 
   private readonly webSpeech = new WebSpeechTtsProvider();
+  private readonly prefetchCache = new Map<string, Promise<HallTtsApiResponse>>();
   private audioEl: HTMLAudioElement | null = null;
   private speaking = false;
+
+  private cacheKey(spoken: string, options: TtsSpeakOptions): string {
+    return `${options.specialistId ?? ""}:${options.sessionId ?? ""}:${spoken}`;
+  }
+
+  /** 即応相槌など、送信前に音声を温める */
+  prefetch(text: string, options: TtsSpeakOptions = {}): void {
+    const spoken = extractSpokenDialogue(text);
+    if (!spoken) return;
+    const key = this.cacheKey(spoken, options);
+    if (this.prefetchCache.has(key)) return;
+    this.prefetchCache.set(
+      key,
+      fetch("/api/hall/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text,
+          specialistId: options.specialistId,
+          sessionId: options.sessionId,
+        }),
+      })
+        .then((res) => (res.ok ? res.json() : Promise.reject(new Error("tts"))))
+        .then((data) => data as HallTtsApiResponse)
+        .catch(() => {
+          this.prefetchCache.delete(key);
+          return {};
+        }),
+    );
+  }
 
   isSupported(): boolean {
     return typeof window !== "undefined";
@@ -128,24 +159,38 @@ export class HallApiTtsProvider implements TtsProvider {
 
     this.stop();
 
+    const spokenForKey = extractSpokenDialogue(text);
+    const cacheKey = spokenForKey
+      ? this.cacheKey(spokenForKey, options)
+      : null;
+
     try {
-      const res = await fetch("/api/hall/tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text,
-          specialistId: options.specialistId,
-          sessionId: options.sessionId,
-        }),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as HallTtsApiResponse;
-        if (data.audioBase64 && data.mimeType) {
-          await this.playBase64Audio(data.audioBase64, data.mimeType, options);
-          return;
-        }
-        // fallback: web-speech または音声なしレスポンス
+      const data =
+        cacheKey != null && this.prefetchCache.has(cacheKey)
+          ? await this.prefetchCache.get(cacheKey)
+          : await fetch("/api/hall/tts", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                text,
+                specialistId: options.specialistId,
+                sessionId: options.sessionId,
+              }),
+            })
+              .then((res) =>
+                res.ok ? (res.json() as Promise<HallTtsApiResponse>) : null,
+              )
+              .catch(() => null);
+
+      if (cacheKey != null) {
+        this.prefetchCache.delete(cacheKey);
       }
+
+      if (data?.audioBase64 && data.mimeType) {
+        await this.playBase64Audio(data.audioBase64, data.mimeType, options);
+        return;
+      }
+      // fallback: web-speech または音声なしレスポンス
     } catch {
       // ネットワーク失敗時も Web Speech へ
     }
@@ -227,4 +272,14 @@ export function getDefaultTtsProvider(): TtsProvider {
 
 export function setDefaultTtsProvider(provider: TtsProvider): void {
   defaultProvider = provider;
+}
+
+export function prefetchHallTts(
+  provider: TtsProvider,
+  text: string,
+  options?: TtsSpeakOptions,
+): void {
+  if (provider instanceof HallApiTtsProvider) {
+    provider.prefetch(text, options);
+  }
 }

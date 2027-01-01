@@ -91,7 +91,7 @@ import {
   hallTargetTurns,
   resolveHallConsultationPhase,
 } from "@/lib/hall/sessionPhases";
-import { getDefaultTtsProvider } from "@/lib/tts";
+import { getDefaultTtsProvider, prefetchHallTts } from "@/lib/tts";
 
 type EntryForm = {
   birthDate: string;
@@ -233,6 +233,27 @@ function HallPageInner() {
   useEffect(() => {
     getHallAudioEngine().setDucking(Boolean(session) && ttsEnabled && isSpeaking);
   }, [session, ttsEnabled, isSpeaking]);
+
+  useEffect(() => {
+    if (!session || audioMuted || !ttsEnabled) return;
+    const turns = session.targetTurns ?? hallTargetTurns();
+    for (let turn = 0; turn <= 2; turn += 1) {
+      const phaseId = resolveHallConsultationPhase({
+        turnCount: turn,
+        targetTurns: turns,
+        readingComplete: false,
+      }).id;
+      const bc = pickInstantBackchannel(activeSpecialist, {
+        turnCount: turn,
+        phaseId,
+        salt: turn,
+      });
+      prefetchHallTts(ttsRef.current, bc.script, {
+        specialistId: activeSpecialist,
+        sessionId: session.id,
+      });
+    }
+  }, [session, activeSpecialist, audioMuted, ttsEnabled]);
 
   const effectiveMotionSettings = useMemo(
     () =>
@@ -500,6 +521,20 @@ function HallPageInner() {
     if (!audioMuted) {
       getHallAudioEngine().playSfxKey("crystalChime");
     }
+    const nextPhaseId = resolveHallConsultationPhase({
+      turnCount: turnCount + 1,
+      targetTurns: session.targetTurns ?? hallTargetTurns(),
+      readingComplete: false,
+    }).id;
+    const nextBc = pickInstantBackchannel(activeSpecialist, {
+      turnCount: turnCount + 1,
+      phaseId: nextPhaseId,
+      salt: turnCount + 1,
+    });
+    prefetchHallTts(ttsRef.current, nextBc.script, {
+      specialistId: activeSpecialist,
+      sessionId: session.id,
+    });
     void ttsRef.current
       .speak(bc.script, {
         specialistId: activeSpecialist,
