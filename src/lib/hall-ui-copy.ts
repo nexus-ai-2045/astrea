@@ -1,4 +1,5 @@
 import { HALL_DIALOGUE_PHASES } from "./hall-dialogue";
+import { listHallFeedbackPublicCopy } from "./hall-feedback";
 import { HALL_SPECIALISTS } from "./hall-specialists";
 
 export const HALL_UI_JARGON = [
@@ -27,6 +28,7 @@ export function collectHallPublicCopy(): string[] {
     lines.push(p.label, p.hint);
   }
   lines.push(...Object.values(HALL_TRAIT_LABELS_SOFT));
+  lines.push(...listHallFeedbackPublicCopy());
   return lines;
 }
 

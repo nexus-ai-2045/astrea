@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import HallFeedbackButton from "@/components/hall/HallFeedbackButton";
 import NextVisitCards from "@/components/hall/NextVisitCards";
 import SummaryShareCard from "@/components/hall/SummaryShareCard";
 import { BIG_FIVE_TRAITS } from "@/lib/big-five";
@@ -77,9 +78,10 @@ function HallSummaryInner() {
 
   const specialist = getHallSpecialist(shareSpecialistId);
   const hallHref = `/hall${debugEnabled ? "?debug=1" : ""}`;
+  const turnCount = session?.turnCountBySpecialist[shareSpecialistId] ?? 0;
 
   return (
-    <main className="min-h-screen bg-[linear-gradient(165deg,#1b1612_0%,#2a211a_42%,#14100e_100%)] text-[#f2e8d8]">
+    <main className="hall-shell hall-shell--bg-warm min-h-screen text-[#f2e8d8]">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6">
         <header className="hall-soft-rise space-y-2">
           <p className="text-xs tracking-[0.2em] text-[#cbb89a]">HALL SUMMARY</p>
@@ -174,6 +176,11 @@ function HallSummaryInner() {
 
         {error ? <p className="text-sm text-[#e7b0a0]">{error}</p> : null}
       </div>
+      <HallFeedbackButton
+        specialistLabel={specialist.shortLabel}
+        turnCount={turnCount}
+        pagePath={id ? `/hall/summary?id=${id}` : "/hall/summary"}
+      />
     </main>
   );
 }

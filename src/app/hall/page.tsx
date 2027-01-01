@@ -15,7 +15,15 @@ import DialoguePace from "@/components/hall/DialoguePace";
 import HallDebugPanel, {
   type HallDebugSnapshot,
 } from "@/components/hall/HallDebugPanel";
+import HallFeedbackButton from "@/components/hall/HallFeedbackButton";
 import SpecialistSelect from "@/components/hall/SpecialistSelect";
+import {
+  DEFAULT_HALL_APPEARANCE,
+  hallBrightnessClassName,
+  hallShellClassName,
+  type HallAppearance,
+} from "@/lib/hall-appearance";
+import { jumpHallSessionToTurn } from "@/lib/hall-debug";
 import {
   HALL_ENTRY_TAROT_OPTIONS,
   HALL_LIGHT_TEMPERAMENT_QUESTIONS,
@@ -62,6 +70,9 @@ function HallPageInner() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [avatarMode, setAvatarMode] = useState<AvatarMode>("standing");
+  const [appearance, setAppearance] = useState<HallAppearance>(
+    DEFAULT_HALL_APPEARANCE,
+  );
   const [overrideSystemPrompt, setOverrideSystemPrompt] = useState("");
   const [debugSnapshot, setDebugSnapshot] = useState<HallDebugSnapshot>({
     llmRoute: null,
@@ -189,8 +200,10 @@ function HallPageInner() {
     ) ?? [];
 
   return (
-    <main className="min-h-screen bg-[linear-gradient(165deg,#1b1612_0%,#2a211a_42%,#14100e_100%)] text-[#f2e8d8]">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6">
+    <main className={hallShellClassName(appearance)}>
+      <div
+        className={`${hallBrightnessClassName(appearance)} mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6`}
+      >
         <header className="hall-soft-rise space-y-2">
           <p className="text-xs tracking-[0.2em] text-[#cbb89a]">ASTREA HALL</p>
           <h1 className="text-3xl font-medium tracking-wide text-[#f7edd8] sm:text-4xl">
@@ -381,6 +394,8 @@ function HallPageInner() {
                 mode={avatarMode}
                 name={specialist.name}
                 specialistId={activeSpecialist}
+                portraitSize={appearance.portraitSize}
+                portraitVisible={appearance.portraitVisible}
                 onModeChange={debugEnabled ? setAvatarMode : undefined}
               />
               <div className="space-y-1 border border-[#d8c4a4]/20 bg-[#1a1512]/55 px-3 py-3">
@@ -469,10 +484,20 @@ function HallPageInner() {
           session={session}
           activeSpecialist={activeSpecialist}
           avatarMode={avatarMode}
+          appearance={appearance}
+          currentTurn={turnCount}
           overrideSystemPrompt={overrideSystemPrompt}
           debugSnapshot={debugSnapshot}
           onSpecialistChange={setActiveSpecialist}
           onAvatarModeChange={setAvatarMode}
+          onAppearanceChange={setAppearance}
+          onJumpTurn={(turns) => {
+            setSession((prev) =>
+              prev
+                ? jumpHallSessionToTurn(prev, activeSpecialist, turns)
+                : prev,
+            );
+          }}
           onOverrideSystemPromptChange={setOverrideSystemPrompt}
           onApplyPreset={(preset) => {
             const nextForm: EntryForm = {
@@ -499,6 +524,11 @@ function HallPageInner() {
           }}
         />
       </div>
+      <HallFeedbackButton
+        specialistLabel={specialist.shortLabel}
+        turnCount={turnCount}
+        pagePath="/hall"
+      />
     </main>
   );
 }

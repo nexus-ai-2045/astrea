@@ -641,3 +641,28 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .hall-soft-rise {
   animation: hall-soft-rise 520ms ease-out both;
 }
+
+/* 館デバッグ見た目スイッチ */
+.hall-shell--bg-warm {
+  background: linear-gradient(165deg, #1b1612 0%, #2a211a 42%, #14100e 100%);
+}
+
+.hall-shell--bg-cool {
+  background: linear-gradient(165deg, #12161b 0%, #1a242e 42%, #0c1014 100%);
+}
+
+.hall-shell--bg-deep {
+  background: linear-gradient(165deg, #100c0a 0%, #1a1210 42%, #070504 100%);
+}
+
+.hall-shell--brightness-dim {
+  filter: brightness(0.84) saturate(0.92);
+}
+
+.hall-shell--brightness-normal {
+  filter: none;
+}
+
+.hall-shell--brightness-bright {
+  filter: brightness(1.12) saturate(1.05) contrast(1.02);
+}

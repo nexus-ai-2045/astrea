@@ -14,7 +14,7 @@ describe("館の立ち絵マッピング", () => {
     expect(entries.map((e) => e.id)).toEqual([...HALL_SPECIALIST_IDS]);
     expect(getHallPortraitSrc("sei")).toBe("/images/astrea-full.webp");
     expect(getHallPortraitSrc("dou")).toBe("/images/hall/dou.webp");
-    expect(getHallPortraitSrc("michi")).toBe("/images/hall/michi.webp");
+    expect(getHallPortraitSrc("michi")).toBe("/images/hall/mentor-sage.jpg");
     expect(getHallPortraitSrc("you")).toBe("/images/hall/you.webp");
   });
 

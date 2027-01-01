@@ -9,7 +9,7 @@ export const HALL_PORTRAIT_FALLBACK = "/images/astrea-full.webp";
 const PORTRAIT_BY_ID: Record<HallSpecialistId, string> = {
   sei: "/images/astrea-full.webp",
   dou: "/images/hall/dou.webp",
-  michi: "/images/hall/michi.webp",
+  michi: "/images/hall/mentor-sage.jpg",
   you: "/images/hall/you.webp",
 };
 
