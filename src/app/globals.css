@@ -590,3 +590,54 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   border-radius: inherit;
   opacity: 0.92;
 }
+
+/* 占いの館: 立ち絵トーン統一（館の照明に寄せる） */
+.hall-portrait {
+  filter: sepia(0.14) saturate(0.88) brightness(0.94) contrast(1.04);
+  transition: filter 400ms ease, opacity 400ms ease;
+}
+
+.hall-portrait--sei {
+  filter: sepia(0.2) saturate(0.82) brightness(0.92) contrast(1.05);
+}
+
+.hall-portrait--dou {
+  filter: sepia(0.18) saturate(0.9) brightness(0.93) contrast(1.06);
+}
+
+.hall-portrait--michi {
+  filter: sepia(0.12) saturate(0.84) brightness(0.95) contrast(1.03);
+}
+
+.hall-portrait--you {
+  filter: sepia(0.1) saturate(0.92) brightness(0.96) contrast(1.02);
+}
+
+@keyframes hall-pace-glow {
+  0%,
+  100% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.hall-pace-fill {
+  animation: hall-pace-glow 3.6s ease-in-out infinite;
+}
+
+@keyframes hall-soft-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hall-soft-rise {
+  animation: hall-soft-rise 520ms ease-out both;
+}

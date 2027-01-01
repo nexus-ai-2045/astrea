@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import SummaryShareCard from "@/components/hall/SummaryShareCard";
 import { BIG_FIVE_TRAIT_LABELS_JA, BIG_FIVE_TRAITS } from "@/lib/big-five";
 import type { HallPublicSession } from "@/lib/hall-session";
-import { HALL_SPECIALISTS } from "@/lib/hall-specialists";
+import { HALL_SPECIALISTS, isHallSpecialistId } from "@/lib/hall-specialists";
 
 function HallSummaryInner() {
   const searchParams = useSearchParams();
@@ -62,10 +63,17 @@ function HallSummaryInner() {
     }
   };
 
+  const shareSpecialistId = useMemo(() => {
+    if (!session) return "sei" as const;
+    return isHallSpecialistId(session.activeSpecialist)
+      ? session.activeSpecialist
+      : "sei";
+  }, [session]);
+
   return (
     <main className="min-h-screen bg-[linear-gradient(165deg,#1b1612_0%,#2a211a_42%,#14100e_100%)] text-[#f2e8d8]">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6">
-        <header className="space-y-2">
+        <header className="hall-soft-rise space-y-2">
           <p className="text-xs tracking-[0.2em] text-[#cbb89a]">HALL SUMMARY</p>
           <h1 className="text-3xl font-medium text-[#f7edd8]">統合アドバイス</h1>
           <p className="text-sm text-[#d7c6aa]">
@@ -87,6 +95,15 @@ function HallSummaryInner() {
 
         {session ? (
           <>
+            <SummaryShareCard
+              input={{
+                topic: session.topic,
+                specialistId: shareSpecialistId,
+                integratedAdvice: session.integratedAdvice,
+                summaries: session.summaries,
+              }}
+            />
+
             <section className="space-y-2 border border-[#d8c4a4]/25 bg-[#1f1915]/70 p-4 text-sm">
               <p>テーマ: {session.topic}</p>
               <p>

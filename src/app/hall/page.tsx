@@ -10,15 +10,18 @@ import {
   type FormEvent,
 } from "react";
 import AvatarStage, { type AvatarMode } from "@/components/hall/AvatarStage";
+import DialoguePace from "@/components/hall/DialoguePace";
 import HallDebugPanel, {
   type HallDebugSnapshot,
 } from "@/components/hall/HallDebugPanel";
+import SpecialistSelect from "@/components/hall/SpecialistSelect";
 import {
   DEFAULT_BIG_FIVE_QUESTIONS,
   BIG_FIVE_TRAIT_LABELS_JA,
   neutralBigFiveAnswers,
   type BigFiveAnswers,
 } from "@/lib/big-five";
+import { isDialogueArcComplete } from "@/lib/hall-dialogue";
 import { HALL_TARGET_TURNS, type HallPublicSession } from "@/lib/hall-session";
 import {
   HALL_SPECIALISTS,
@@ -66,6 +69,7 @@ function HallPageInner() {
   );
 
   const turnCount = session?.turnCountBySpecialist[activeSpecialist] ?? 0;
+  const arcComplete = isDialogueArcComplete(turnCount);
 
   const createSession = useCallback(
     async (payload: {
@@ -146,7 +150,7 @@ function HallPageInner() {
   return (
     <main className="min-h-screen bg-[linear-gradient(165deg,#1b1612_0%,#2a211a_42%,#14100e_100%)] text-[#f2e8d8]">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6">
-        <header className="space-y-2">
+        <header className="hall-soft-rise space-y-2">
           <p className="text-xs tracking-[0.2em] text-[#cbb89a]">ASTREA HALL</p>
           <h1 className="text-3xl font-medium tracking-wide text-[#f7edd8] sm:text-4xl">
             占いの館
@@ -164,9 +168,19 @@ function HallPageInner() {
         {!session ? (
           <form
             onSubmit={onSubmitEntry}
-            className="space-y-4 border border-[#d8c4a4]/25 bg-[#1f1915]/70 p-5"
+            className="hall-soft-rise space-y-5 border border-[#d8c4a4]/25 bg-[#1f1915]/70 p-5"
           >
             <h2 className="text-lg text-[#f3e6d0]">館の入口</h2>
+
+            <fieldset className="space-y-3">
+              <legend className="text-sm text-[#f3e6d0]">担当キャラを選ぶ</legend>
+              <SpecialistSelect
+                value={activeSpecialist}
+                onChange={setActiveSpecialist}
+                layout="grid"
+              />
+            </fieldset>
+
             <label className="block space-y-1 text-sm">
               <span>生年月日</span>
               <input
@@ -264,36 +278,35 @@ function HallPageInner() {
               <AvatarStage
                 mode={avatarMode}
                 name={specialist.name}
+                specialistId={activeSpecialist}
                 onModeChange={debugEnabled ? setAvatarMode : undefined}
               />
-              <div className="space-y-2">
-                {HALL_SPECIALISTS.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => setActiveSpecialist(s.id)}
-                    className={`block w-full border px-3 py-2 text-left text-sm ${
-                      activeSpecialist === s.id
-                        ? "border-[#e8c48c] bg-[#e8c48c]/10"
-                        : "border-[#6f5b45]/80"
-                    }`}
-                  >
-                    <div className="font-medium text-[#f3e6d0]">
-                      {s.shortLabel}
-                    </div>
-                    <div className="text-xs text-[#b9a78a]">{s.blurb}</div>
-                  </button>
-                ))}
-              </div>
-              <p className="text-xs text-[#b9a78a]">
-                現在ターン {turnCount} / 目安 {HALL_TARGET_TURNS}
-              </p>
-              <Link
-                href={`/hall/summary?id=${session.id}${debugEnabled ? "&debug=1" : ""}`}
-                className="inline-block border border-[#e8c48c]/50 px-3 py-2 text-sm text-[#f3e6d0]"
-              >
-                統合アドバイスを見る
-              </Link>
+              <SpecialistSelect
+                value={activeSpecialist}
+                onChange={setActiveSpecialist}
+                layout="rail"
+              />
+              <DialoguePace turnCount={turnCount} />
+              {arcComplete ? (
+                <Link
+                  href={`/hall/summary?id=${session.id}${debugEnabled ? "&debug=1" : ""}`}
+                  className="hall-soft-rise block border border-[#e8c48c] bg-[#e8c48c]/15 px-3 py-3 text-center text-sm text-[#f7edd8]"
+                >
+                  5往復が区切りです。統合アドバイスへ
+                </Link>
+              ) : (
+                <Link
+                  href={`/hall/summary?id=${session.id}${debugEnabled ? "&debug=1" : ""}`}
+                  className="inline-block border border-[#e8c48c]/40 px-3 py-2 text-sm text-[#f3e6d0]"
+                >
+                  統合アドバイスを見る
+                </Link>
+              )}
+              {turnCount > HALL_TARGET_TURNS ? (
+                <p className="text-xs leading-relaxed text-[#b9a78a]">
+                  目安の 5 往復を超えています。続きも話せますが、まとめへ進むと見立てが束ねられます。
+                </p>
+              ) : null}
             </div>
 
             <section className="flex min-h-[420px] flex-col border border-[#d8c4a4]/25 bg-[#1f1915]/70">
