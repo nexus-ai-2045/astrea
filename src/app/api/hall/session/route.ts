@@ -60,10 +60,10 @@ export async function POST(request: NextRequest) {
   const answers = parseBigFiveAnswersInput(payload.bigFiveAnswers);
   if (!answers) return badRequest("bigFiveAnswers must include all 10 question ids with 1..5");
 
-  let activeSpecialist = "cold_reading";
+  let activeSpecialist = "sei";
   if (payload.activeSpecialist !== undefined) {
     if (!isHallSpecialistId(payload.activeSpecialist)) {
-      return badRequest("activeSpecialist must be cold_reading|saju|big_five");
+      return badRequest("activeSpecialist must be sei|dou|michi|you");
     }
     activeSpecialist = payload.activeSpecialist;
   }

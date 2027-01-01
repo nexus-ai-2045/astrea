@@ -53,6 +53,7 @@ export async function POST(request: NextRequest) {
   const systemPrompt = buildHallSummarySystemPrompt();
   const userPrompt = buildHallSummaryUserPrompt({
     topic: row.topic,
+    birthDate: row.birthDate,
     bloodType: row.bloodType,
     saju,
     bigFive,

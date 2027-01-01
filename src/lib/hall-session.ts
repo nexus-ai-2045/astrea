@@ -100,9 +100,10 @@ export function countTurnsBySpecialist(
   messages: { role: string; specialistId?: string }[],
 ): Record<HallSpecialistId, number> {
   const counts: Record<HallSpecialistId, number> = {
-    cold_reading: 0,
-    saju: 0,
-    big_five: 0,
+    sei: 0,
+    dou: 0,
+    michi: 0,
+    you: 0,
   };
   for (const m of messages) {
     if (m.role !== "user") continue;
@@ -130,7 +131,7 @@ export function buildPublicHallSession(input: {
 }): HallPublicSession {
   const activeSpecialist = isHallSpecialistId(input.activeSpecialist)
     ? input.activeSpecialist
-    : "cold_reading";
+    : "sei";
   const saju = JSON.parse(input.sajuJson) as SajuResult;
   const bigFive = JSON.parse(input.bigFiveJson) as BigFiveScores;
   const messages = input.messages.map((m) => ({
