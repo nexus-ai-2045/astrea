@@ -1,0 +1,84 @@
+"use client";
+
+import Image from "next/image";
+import { useState } from "react";
+import {
+  getHallPortraitSrc,
+  getHallPortraitTone,
+  HALL_PORTRAIT_FALLBACK,
+} from "@/lib/hall-portraits";
+import {
+  HALL_SPECIALISTS,
+  type HallSpecialistId,
+} from "@/lib/hall-specialists";
+
+type SpecialistSelectProps = {
+  value: HallSpecialistId;
+  onChange: (id: HallSpecialistId) => void;
+};
+
+export default function SpecialistSelect({
+  value,
+  onChange,
+}: SpecialistSelectProps) {
+  const [broken, setBroken] = useState<Partial<Record<HallSpecialistId, boolean>>>(
+    {},
+  );
+
+  return (
+    <div
+      role="radiogroup"
+      aria-label="担当の占い師"
+      className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+    >
+      {HALL_SPECIALISTS.map((s) => {
+        const selected = value === s.id;
+        const src = broken[s.id]
+          ? HALL_PORTRAIT_FALLBACK
+          : getHallPortraitSrc(s.id);
+        const tone = getHallPortraitTone(s.id);
+        return (
+          <button
+            key={s.id}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => onChange(s.id)}
+            className={`group overflow-hidden border text-left transition-[border-color,background-color] duration-300 ${
+              selected
+                ? "border-[#e8c48c] bg-[#e8c48c]/10"
+                : "border-[#6f5b45]/70 bg-[#1a1512]/40 hover:border-[#cbb89a]/70"
+            }`}
+          >
+            <div className="relative aspect-[3/4] overflow-hidden bg-[#15110f]">
+              <Image
+                src={src}
+                alt={`${s.name}の立ち絵`}
+                fill
+                sizes="(max-width:640px) 45vw, 160px"
+                className={`hall-portrait hall-portrait--${tone} object-cover object-top`}
+                onError={() =>
+                  setBroken((prev) =>
+                    prev[s.id] ? prev : { ...prev, [s.id]: true },
+                  )
+                }
+              />
+              <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_55%,rgba(18,12,10,0.72)_100%)]" />
+            </div>
+            <div className="space-y-1 px-2.5 py-2">
+              <div className="text-sm font-medium text-[#f3e6d0]">
+                {s.shortLabel}
+              </div>
+              <div className="text-[11px] font-medium tracking-wide text-[#e8c48c]">
+                {s.craft}
+              </div>
+              <div className="text-[11px] leading-relaxed text-[#b9a78a]">
+                {s.blurb}
+              </div>
+            </div>
+          </button>
+        );
+      })}
+    </div>
+  );
+}

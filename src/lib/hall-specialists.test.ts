@@ -7,6 +7,7 @@ import {
   buildHallSystemPrompt,
   buildHallSummarySystemPrompt,
   getHallSpecialist,
+  hallGreetingLine,
   isHallSpecialistId,
 } from "./hall-specialists";
 
@@ -26,6 +27,7 @@ describe("館の専門キャラ", () => {
     expect(isHallSpecialistId("saju")).toBe(false);
     expect(isHallSpecialistId("nope")).toBe(false);
     expect(getHallSpecialist("sei").shortLabel).toContain("アストレア");
+    expect(getHallSpecialist("you").craft).toBe("タロット占い");
   });
 
   it("全キャラの system prompt に安全層と窓口番号が入る", () => {
@@ -45,13 +47,14 @@ describe("館の専門キャラ", () => {
       expect(prompt).toMatch(/有料の鑑定やサービスへ誘導しない/);
       expect(prompt).toMatch(/霊能力/);
       expect(prompt).toMatch(/罵倒/);
+      expect(prompt).toContain(s.craft);
       for (const r of CRISIS_RESOURCES) {
         expect(prompt).toContain(`${r.name}: ${r.contact}`);
       }
     }
   });
 
-  it("静には太陽星座が、動には日柱が、導には因子が入る", () => {
+  it("占術コンテキストがキャラごとに分離される", () => {
     const saju = calculateSaju("1990-05-15");
     const bigFive = scoreBigFive(neutralBigFiveAnswers());
 
@@ -61,18 +64,29 @@ describe("館の専門キャラ", () => {
       birthDate: "1990-05-15",
       saju,
       bigFive,
+      entry: {
+        birthTime: "07:10",
+        tarotCardNumber: null,
+        tarotCardName: null,
+        lightChoices: {},
+      },
     });
     expect(seiPrompt).toContain("太陽星座:");
     expect(seiPrompt).toContain("牡牛座");
+    expect(seiPrompt).toContain("07:10");
+    expect(seiPrompt).not.toContain("### 四柱推命");
 
     const douPrompt = buildHallSystemPrompt({
       specialistId: "dou",
       topic: "目標",
       birthDate: "1990-05-15",
+      bloodType: "B",
       saju,
       bigFive,
     });
     expect(douPrompt).toContain(saju.dayPillar.label);
+    expect(douPrompt).toContain("血液型");
+    expect(douPrompt).not.toContain("### 西洋占星術");
 
     const michiPrompt = buildHallSystemPrompt({
       specialistId: "michi",
@@ -82,6 +96,24 @@ describe("館の専門キャラ", () => {
       bigFive,
     });
     expect(michiPrompt).toContain("開放性:");
+    expect(michiPrompt).not.toContain("### タロット占い");
+
+    const youPrompt = buildHallSystemPrompt({
+      specialistId: "you",
+      topic: "目標",
+      birthDate: "1990-05-15",
+      saju,
+      bigFive,
+      entry: {
+        birthTime: null,
+        tarotCardNumber: 0,
+        tarotCardName: "愚者",
+        lightChoices: {},
+      },
+    });
+    expect(youPrompt).toContain("愚者");
+    expect(youPrompt).toContain("タロット");
+    expect(youPrompt).not.toContain("### 性格分析");
   });
 
   it("overrideSystemPrompt があればそれを優先する", () => {
@@ -96,11 +128,38 @@ describe("館の専門キャラ", () => {
     expect(prompt).toBe("DEBUG OVERRIDE ONLY");
   });
 
-  it("統合用 prompt にも安全層がある", () => {
-    const prompt = buildHallSummarySystemPrompt();
+  it("まとめ用 prompt にも安全層がある", () => {
+    const prompt = buildHallSummarySystemPrompt("dou");
     expect(prompt).toMatch(/核心の一言/);
     expect(prompt).toMatch(/AI の占い師/);
-    expect(prompt).toMatch(/静・動・導・陽/);
+    expect(prompt).toContain("動｜新宿の母");
     expect(prompt).toContain(CRISIS_RESOURCES[0].contact);
+  });
+
+  it("導と陽の口調個性が出迎えとプロンプトに出る", () => {
+    expect(hallGreetingLine("michi")).toMatch(/ほほほ/);
+    expect(hallGreetingLine("you")).toMatch(/やっほー|陽/);
+    expect(getHallSpecialist("michi").blurb).toMatch(/魔法使い|ほほほ/);
+    expect(getHallSpecialist("you").blurb).toMatch(/ギャル|ガチ勢|恋愛/);
+
+    const michi = buildHallSystemPrompt({
+      specialistId: "michi",
+      topic: "人間関係",
+      birthDate: "1990-05-15",
+      saju: calculateSaju("1990-05-15"),
+      bigFive: scoreBigFive(neutralBigFiveAnswers()),
+    });
+    expect(michi).toMatch(/ほほほ|おじいちゃん魔法使い/);
+
+    const you = buildHallSystemPrompt({
+      specialistId: "you",
+      topic: "恋愛",
+      birthDate: "1990-05-15",
+      saju: calculateSaju("1990-05-15"),
+      bigFive: scoreBigFive(neutralBigFiveAnswers()),
+    });
+    expect(you).toMatch(/逆位置|恋愛経験|ギャル/);
+    expect(buildHallSummarySystemPrompt("michi")).toMatch(/ほほほ/);
+    expect(buildHallSummarySystemPrompt("you")).toMatch(/ギャル口調/);
   });
 });

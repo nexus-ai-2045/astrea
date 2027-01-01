@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import type { BigFiveScores } from "@/lib/big-five";
 import { getHallSession, updateHallSession } from "@/lib/db";
+import { parseEntryJson } from "@/lib/hall-entry";
 import { runHallLlm } from "@/lib/hall-llm";
 import { buildPublicHallSession } from "@/lib/hall-session";
 import {
@@ -37,6 +38,7 @@ export async function POST(request: NextRequest) {
 
   const saju = JSON.parse(row.sajuJson) as SajuResult;
   const bigFive = JSON.parse(row.bigFiveJson) as BigFiveScores;
+  const entry = parseEntryJson(row.entryJson);
   const history = row.messages.map((m) => ({
     role: m.role,
     content: m.content,
@@ -50,8 +52,13 @@ export async function POST(request: NextRequest) {
     if (isHallSpecialistId(k)) summaries[k] = v;
   }
 
-  const systemPrompt = buildHallSummarySystemPrompt();
+  const specialistId: HallSpecialistId = isHallSpecialistId(row.activeSpecialist)
+    ? row.activeSpecialist
+    : "sei";
+
+  const systemPrompt = buildHallSummarySystemPrompt(specialistId);
   const userPrompt = buildHallSummaryUserPrompt({
+    specialistId,
     topic: row.topic,
     birthDate: row.birthDate,
     bloodType: row.bloodType,
@@ -59,6 +66,7 @@ export async function POST(request: NextRequest) {
     bigFive,
     history,
     summaries,
+    entry,
   });
 
   const llm = await runHallLlm({
@@ -66,6 +74,10 @@ export async function POST(request: NextRequest) {
     turn: history.filter((m) => m.role === "user").length + 1,
     systemPrompt,
     userPrompt,
+    specialistId,
+    entry,
+    bloodType: row.bloodType,
+    dayPillarLabel: saju.dayPillar.label,
   });
 
   const updated = await updateHallSession(row.id, {
@@ -88,6 +100,7 @@ export async function POST(request: NextRequest) {
       activeSpecialist: updated.activeSpecialist,
       sajuJson: updated.sajuJson,
       bigFiveJson: updated.bigFiveJson,
+      entryJson: updated.entryJson,
       messages: updated.messages,
       summaries: updated.summaries,
       integratedAdvice: updated.integratedAdvice,

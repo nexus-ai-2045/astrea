@@ -2,6 +2,13 @@
 
 import type { BigFiveScores } from "@/lib/big-five";
 import { BIG_FIVE_TRAIT_LABELS_JA, BIG_FIVE_TRAITS } from "@/lib/big-five";
+import {
+  HALL_BG_TONE_OPTIONS,
+  HALL_BRIGHTNESS_OPTIONS,
+  HALL_PORTRAIT_SIZE_OPTIONS,
+  type HallAppearance,
+} from "@/lib/hall-appearance";
+import { HALL_TARGET_TURNS } from "@/lib/hall-session";
 import type { HallLlmRoute } from "@/lib/hall-llm";
 import type { HallPublicSession } from "@/lib/hall-session";
 import { HALL_SPECIALISTS, type HallSpecialistId } from "@/lib/hall-specialists";
@@ -18,10 +25,14 @@ type HallDebugPanelProps = {
   session: HallPublicSession | null;
   activeSpecialist: HallSpecialistId;
   avatarMode: AvatarMode;
+  appearance: HallAppearance;
+  currentTurn: number;
   overrideSystemPrompt: string;
   debugSnapshot: HallDebugSnapshot;
   onSpecialistChange: (id: HallSpecialistId) => void;
   onAvatarModeChange: (mode: AvatarMode) => void;
+  onAppearanceChange: (next: HallAppearance) => void;
+  onJumpTurn: (turns: number) => void;
   onOverrideSystemPromptChange: (value: string) => void;
   onApplyPreset: (preset: {
     birthDate: string;
@@ -46,15 +57,25 @@ const PRESETS = [
   },
 ] as const;
 
+function toggleClass(active: boolean): string {
+  return active
+    ? "border-[#e8c48c] bg-[#e8c48c]/15"
+    : "border-[#6f5b45]";
+}
+
 export default function HallDebugPanel({
   enabled,
   session,
   activeSpecialist,
   avatarMode,
+  appearance,
+  currentTurn,
   overrideSystemPrompt,
   debugSnapshot,
   onSpecialistChange,
   onAvatarModeChange,
+  onAppearanceChange,
+  onJumpTurn,
   onOverrideSystemPromptChange,
   onApplyPreset,
   onBigFiveSliderChange,
@@ -67,34 +88,139 @@ export default function HallDebugPanel({
         簡易デバッグパネル（?debug=1・非 production）
       </h2>
 
-      <div className="flex flex-wrap gap-2">
-        {HALL_SPECIALISTS.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            className={`border px-2 py-1 ${
-              activeSpecialist === s.id
-                ? "border-[#e8c48c] bg-[#e8c48c]/15"
-                : "border-[#6f5b45]"
-            }`}
-            onClick={() => onSpecialistChange(s.id)}
-          >
-            {s.shortLabel}
-          </button>
-        ))}
+      <div className="space-y-2">
+        <p className="text-[#cbb89a]">キャラ即時切替</p>
+        <div className="flex flex-wrap gap-2">
+          {HALL_SPECIALISTS.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              className={`border px-2 py-1 ${toggleClass(activeSpecialist === s.id)}`}
+              onClick={() => onSpecialistChange(s.id)}
+            >
+              {s.shortLabel}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {PRESETS.map((p) => (
-          <button
-            key={p.label}
-            type="button"
-            className="border border-[#6f5b45] px-2 py-1"
-            onClick={() => onApplyPreset(p)}
-          >
-            プリセット: {p.label}
-          </button>
-        ))}
+      <div className="space-y-2">
+        <p className="text-[#cbb89a]">
+          ターン数ジャンプ（いま {currentTurn} / {HALL_TARGET_TURNS}）
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {Array.from({ length: HALL_TARGET_TURNS }, (_, i) => i + 1).map(
+            (n) => (
+              <button
+                key={n}
+                type="button"
+                disabled={!session}
+                className={`border px-2 py-1 disabled:opacity-40 ${toggleClass(currentTurn === n)}`}
+                onClick={() => onJumpTurn(n)}
+              >
+                {n}往復
+              </button>
+            ),
+          )}
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-[#cbb89a]">入力プリセット</p>
+        <div className="flex flex-wrap gap-2">
+          {PRESETS.map((p) => (
+            <button
+              key={p.label}
+              type="button"
+              className="border border-[#6f5b45] px-2 py-1"
+              onClick={() => onApplyPreset(p)}
+            >
+              プリセット: {p.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-3 border border-[#6f5b45]/70 bg-[#120e0c]/55 p-3">
+        <p className="text-sm text-[#f3e6d0]">見た目スイッチ</p>
+
+        <div className="space-y-1">
+          <p className="text-[#cbb89a]">明るさ</p>
+          <div className="flex flex-wrap gap-2">
+            {HALL_BRIGHTNESS_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className={`border px-2 py-1 ${toggleClass(appearance.brightness === opt.id)}`}
+                onClick={() =>
+                  onAppearanceChange({ ...appearance, brightness: opt.id })
+                }
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <p className="text-[#cbb89a]">背景トーン</p>
+          <div className="flex flex-wrap gap-2">
+            {HALL_BG_TONE_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className={`border px-2 py-1 ${toggleClass(appearance.bgTone === opt.id)}`}
+                onClick={() =>
+                  onAppearanceChange({ ...appearance, bgTone: opt.id })
+                }
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <p className="text-[#cbb89a]">立ち絵サイズ</p>
+          <div className="flex flex-wrap gap-2">
+            {HALL_PORTRAIT_SIZE_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className={`border px-2 py-1 ${toggleClass(appearance.portraitSize === opt.id)}`}
+                onClick={() =>
+                  onAppearanceChange({ ...appearance, portraitSize: opt.id })
+                }
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <p className="text-[#cbb89a]">立ち絵表示</p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={`border px-2 py-1 ${toggleClass(appearance.portraitVisible)}`}
+              onClick={() =>
+                onAppearanceChange({ ...appearance, portraitVisible: true })
+              }
+            >
+              オン
+            </button>
+            <button
+              type="button"
+              className={`border px-2 py-1 ${toggleClass(!appearance.portraitVisible)}`}
+              onClick={() =>
+                onAppearanceChange({ ...appearance, portraitVisible: false })
+              }
+            >
+              オフ
+            </button>
+          </div>
+        </div>
       </div>
 
       {session ? (
@@ -122,14 +248,14 @@ export default function HallDebugPanel({
       <div className="flex gap-2">
         <button
           type="button"
-          className={`border px-2 py-1 ${avatarMode === "standing" ? "border-[#e8c48c]" : "border-[#6f5b45]"}`}
+          className={`border px-2 py-1 ${toggleClass(avatarMode === "standing")}`}
           onClick={() => onAvatarModeChange("standing")}
         >
           立ち絵
         </button>
         <button
           type="button"
-          className={`border px-2 py-1 ${avatarMode === "live2d" ? "border-[#e8c48c]" : "border-[#6f5b45]"}`}
+          className={`border px-2 py-1 ${toggleClass(avatarMode === "live2d")}`}
           onClick={() => onAvatarModeChange("live2d")}
         >
           Live2D
