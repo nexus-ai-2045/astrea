@@ -8,9 +8,20 @@ import {
   resolveHallTtsMode,
   type HallTtsJsonResponse,
 } from "@/lib/hall-tts-server";
+import {
+  clientFingerprint,
+  consumeRateLimit,
+  tooManyRequests,
+} from "@/lib/rate-limit";
 import { MAX_MESSAGE_CHARS } from "@/lib/validation";
 
 export const runtime = "nodejs";
+
+/** TTS は外部 API 課金があるため、チャットより厳しめに制限する */
+export const TTS_RATE_LIMIT = { limit: 20, windowSeconds: 600 };
+export const TTS_DAILY_PER_CLIENT = { limit: 80, windowSeconds: 86_400 };
+/** 読み上げ本文の上限（チャットと同程度だが、空は拒否） */
+export const TTS_MAX_TEXT_CHARS = Math.min(MAX_MESSAGE_CHARS, 2000);
 
 function badRequest(error: string): Response {
   return Response.json({ error }, { status: 400 });
@@ -131,7 +142,7 @@ async function synthesizeViaGemini(
 
 /**
  * 本命 TTS 受け口。優先: LOCAL_TTS_URL → GEMINI_API_KEY → web-speech フォールバック。
- * 未設定でもクライアントはエラーにせず Web Speech へ落ちる。
+ * 未ログインでも叩けるため、IP/セッション指紋のレート制限と入力上限で保護する。
  */
 export async function POST(request: NextRequest) {
   let body: unknown;
@@ -140,15 +151,55 @@ export async function POST(request: NextRequest) {
   } catch {
     return badRequest("invalid JSON body");
   }
-  const payload = (body ?? {}) as { text?: unknown };
+  const payload = (body ?? {}) as { text?: unknown; sessionId?: unknown };
+
   if (typeof payload.text !== "string") {
     return badRequest("text must be a string");
   }
-  if (payload.text.length > MAX_MESSAGE_CHARS) {
-    return badRequest(`text must be ${MAX_MESSAGE_CHARS} characters or fewer`);
+  const rawText = payload.text.trim();
+  if (!rawText) {
+    return badRequest("text must be a non-empty string");
+  }
+  if (rawText.length > TTS_MAX_TEXT_CHARS) {
+    return badRequest(
+      `text must be ${TTS_MAX_TEXT_CHARS} characters or fewer`,
+    );
+  }
+  if (
+    payload.sessionId !== undefined &&
+    (typeof payload.sessionId !== "string" || payload.sessionId.length > 80)
+  ) {
+    return badRequest("sessionId must be a short string when provided");
   }
 
-  const spokenText = extractSpokenDialogue(payload.text);
+  const fingerprint = clientFingerprint(request.headers);
+  const sessionKey =
+    typeof payload.sessionId === "string" && payload.sessionId.trim()
+      ? payload.sessionId.trim()
+      : fingerprint;
+
+  const perClient = await consumeRateLimit({
+    bucket: `hall-tts:${fingerprint}`,
+    limit: TTS_RATE_LIMIT.limit,
+    windowSeconds: TTS_RATE_LIMIT.windowSeconds,
+  });
+  if (!perClient.allowed) return tooManyRequests(perClient);
+
+  const perClientDaily = await consumeRateLimit({
+    bucket: `hall-tts-daily:${fingerprint}`,
+    limit: TTS_DAILY_PER_CLIENT.limit,
+    windowSeconds: TTS_DAILY_PER_CLIENT.windowSeconds,
+  });
+  if (!perClientDaily.allowed) return tooManyRequests(perClientDaily);
+
+  const perSession = await consumeRateLimit({
+    bucket: `hall-tts-session:${sessionKey}`,
+    limit: 40,
+    windowSeconds: 86_400,
+  });
+  if (!perSession.allowed) return tooManyRequests(perSession);
+
+  const spokenText = extractSpokenDialogue(rawText);
   const env = readHallTtsEnv();
   const mode = resolveHallTtsMode(env);
 

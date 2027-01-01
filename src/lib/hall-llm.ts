@@ -31,9 +31,13 @@ async function collectText(
   return out.trim();
 }
 
-function extractTopic(userPrompt: string): string {
-  const topicMatch = /相談テーマ:\s*(.+)/.exec(userPrompt);
-  return topicMatch?.[1]?.trim() || "いまのお悩み";
+function extractTopic(...prompts: string[]): string {
+  for (const prompt of prompts) {
+    const topicMatch = /相談テーマ:\s*(.+)/.exec(prompt);
+    const topic = topicMatch?.[1]?.trim();
+    if (topic) return topic;
+  }
+  return "いまのお悩み";
 }
 
 function detectSpecialistId(
@@ -72,32 +76,16 @@ function buildTesouFallbackArc(options: {
 
   switch (turn) {
     case 1:
-      return [
-        `（手のひらをそっと照らして、線の流れを指でなぞる）わたしは AI の占い師、手｜手相見です。「${topic}」を、手の印象から静かに受け取りますね。`,
-        `もともと生命線は生き方のペース、頭脳線は考えの道筋、感情線は気持ちの開き方を示す線です。いまは「${palm.life}」「${palm.head}」「${palm.heart}」という印象が並んでいます。`,
-        `この組み合わせは、急がず積み重ねる人の手に出やすい。実は一番引っかかっているのは、ペースと本音のどっちでしょう。`,
-      ].join("\n");
+      return `*手のひらを上向けて示す* 今日は「${topic}」、これを一緒に見ていく感じで合ってる？ 結論から言うとね、急いで答えを出すより、自分のペースを取り戻すことが先だと読めます。あなたが選んだ生命線は「${palm.life}」、頭脳線は「${palm.head}」、感情線は「${palm.heart}」。生命線はもともと生き方のペースを表すと言われます。どこが一番引っかかった？`;
     case 2:
-      return [
-        `（ゆっくり頷き、生命線のあたりを見つめる）なるほど。「${topic}」の芯に、生命線の「${palm.life}」が示すペースが重なっている気がします。`,
-        `生命線は寿命の宣告ではなく、いまの進み方のクセ。急がず、でも手放さないあいだで、いまいちばん疲れているのはどの部分でしょう。`,
-      ].join("\n");
+      return `*線の流れを指でゆっくりなぞる* 「${topic}」って言葉の奥に、生命線の「${palm.life}」が示すペースが重なっていそう。それは相手に言われたこと？ それとも、そう感じたこと？`;
     case 3:
-      return [
-        `（頭脳線と感情線を交互に指で示す）頭脳線の「${palm.head}」は、考えを一度内側で整えてから動く傾向。感情線の「${palm.heart}」は、気持ちの波を丁寧に拾う傾向です。`,
-        `だから「${topic}」では、先に整えてからしか動けない自分が、もどかしくなっているのかもしれません。分かってもらえた感覚、ありますか。それとも違う色合いでしょうか。`,
-      ].join("\n");
+      return `*静かに息を整える* 頭脳線の「${palm.head}」と感情線の「${palm.heart}」を重ねると、先に整えてからしか動けない自分がもどかしくなっているのかもね。心当たりある？`;
     case 4:
-      return [
-        `（静かに息を整え、相談者の目を見る）核心はひとつだけ。手に滲むのは運命の宣告ではなく、「${topic}」での積み重ね方そのものです。`,
-        `生命線「${palm.life}」×頭脳線「${palm.head}」×感情線「${palm.heart}」。守りすぎると輪郭が薄れ、開きすぎると散る。いまはどちらに寄りすぎていますか。`,
-      ].join("\n");
+      return `*手のひらを上向けて示す* 守りすぎると輪郭が薄れ、開きすぎると散る。今日から動くなら、どっちがしっくりくる？ 1. 一言だけメモする 2. 深呼吸をひとつ置いてから返す`;
     case 5:
     default:
-      return [
-        `（手のひらを開き、小さな灯を添えるように微笑む）今夜の一手は小さくてよいです。「${topic}」について、手のひらを一度開いて深呼吸し、頭脳線の「${palm.head}」らしく一言だけメモする。`,
-        `感情線の「${palm.heart}」が示すやさしさを、自分にも向けてみてください。試せそうですか。それとも別の一手がいいですか。`,
-      ].join("\n");
+      return `*静かに息を整える* 最初の「${topic}」に戻るね。手に滲むのは宣告ではなく積み重ね方。今日ひとつだけ持ち帰るなら、何にする？ 1. 一言メモ 2. 自分へのやさしい一呼吸。今日のところは、これで大丈夫？ 話してくれてありがとう。`;
   }
 }
 
@@ -108,36 +96,20 @@ function buildSeiFallbackArc(options: {
 }): string {
   const topic = options.topic;
   const timeNote = options.entry?.birthTime
-    ? `出生の時刻の気配も、静かに添えておきます。`
-    : `星の配置は、急がず読むほど輪郭が出ます。`;
+    ? "出生時刻の申告も、静かに添えておきます。"
+    : "星は急がず読むほど輪郭が出ます。";
   switch (options.turn) {
     case 1:
-      return [
-        `（星図を広げ、あなたのテーマへ灯を寄せる）わたしは AI の占い師、静｜アストレアです。「${topic}」を、星の光の下で受けています。`,
-        `太陽星座の象徴には、もともと「自分らしさの芯」と「休み方の癖」が同時に描かれます。${timeNote}`,
-        `今夜の最初の当てはめとして、迷いは「遅れ」ではなく確かめる余白かもしれません。いま一番やわらかく感じる言葉は、どれでしょう。`,
-      ].join("\n");
+      return `*星図のランプをそっと近づける* 今日は「${topic}」、これを一緒に見ていく感じで合ってる？ 先に答えをお伝えすると、いまは決めることより、自分が何を大事にしたいかを確かめる時期と読めます。太陽星座はもともと自分らしさの芯と休み方の癖を同時に描きます。${timeNote} この答え、近い？`;
     case 2:
-      return [
-        `（静かに頷き、相談者の言葉を星図に重ねる）その言葉、ちゃんと届きました。「${topic}」の芯に、進みたい気持ちと休みたい気持ちが同居していませんか。`,
-        `実は一番引っかかっているのは、どちらでしょう。`,
-      ].join("\n");
+      return `*静かに目を伏せて、ひと呼吸おく* 「${topic}」の芯に、進みたい気持ちと休みたい気持ちが同居していそう。それは相手に言われたこと？ それとも、そう感じたこと？`;
     case 3:
-      return [
-        `（ランプを少し近づける）いまのお話を映すと、外への気配りが、内側の休みを後回しにしている色合いに聞こえます。`,
-        `分かってもらえた感覚、ありますか。それとも違う色合いでしょうか。`,
-      ].join("\n");
+      return `*星図のランプをそっと近づける* 外への気配りが、内側の休みを後回しにしているのかもね。心当たりある？`;
     case 4:
-      return [
-        `（目を合わせて、静かに一息おく）核心はひとつだけ。「${topic}」で守っている優しさが、いちばん休めない場所になっている。`,
-        `予言ではありません。いまのあなたに、どこが一番近いですか。`,
-      ].join("\n");
+      return `*静かに目を伏せて、ひと呼吸おく* 守っている優しさが、いちばん休めない場所になっている。今日から動くなら、どっちがしっくりくる？ 1. 深呼吸をひとつ置く 2. 短い言葉をメモする`;
     case 5:
     default:
-      return [
-        `（星図をそっと閉じ、灯を残す）ここまでが今夜の鑑定の区切りです。「${topic}」について、深呼吸をひとつだけ置いて、短い言葉をメモする。`,
-        `それが前向きな送り出しです。試せそうですか。それとも別の一手がいいですか。`,
-      ].join("\n");
+      return `*星図をそっと閉じる* 最初の「${topic}」に戻るね。確かめる余白がある、がわたしの結論。今日ひとつだけ持ち帰るなら、何にする？ 1. 深呼吸ひとつ 2. 短いメモ。今日のところは、これで大丈夫？ 話してくれてありがとう。`;
   }
 }
 
@@ -148,36 +120,23 @@ function buildDouFallbackArc(options: {
   turn: number;
 }): string {
   const topic = options.topic;
-  const blood = options.bloodType?.trim() || "未申告";
+  const blood = options.bloodType?.trim();
   const pillar = options.dayPillarLabel?.trim() || "日柱";
+  const bloodLine = blood
+    ? `血液型はあくまで自己認識のヒントだけど、${blood}型の気配も添えるわ。`
+    : "";
   switch (options.turn) {
     case 1:
-      return [
-        `（机に肘をつき、命式の札をぱらっと開く）あたしは AI の占い師、動｜新宿の母よ。「${topic}」ね。ズバッと言うわ。`,
-        `${pillar}は日柱の干支で、もともと立ち居振る舞いの癖を示す枠。血液型（${blood}）は自己認識のヒント。`,
-        `最初の当てはめとして、気を遣いすぎて自分が後回しになってない？ どう感じる？`,
-      ].join("\n");
+      return `*机に肘をついて、じっと見る* 今日は「${topic}」、これで合ってる？ 先に言うわよ。答えは、いったん自分の分を先に取りなさい、よ。日柱の${pillar}は、もともと立ち居振る舞いの癖を示す枠。${bloodLine} この答え、近い？`;
     case 2:
-      return [
-        `（腕を組んで頷く）なるほど。「${topic}」の話、優しさが先に出てるわね。`,
-        `実は一番引っかかってるのは、相手のことより自分の残り白じゃない？`,
-      ].join("\n");
+      return `*腕を組んで、ふっと笑う* あんた、「${topic}」って言ったわよね。優しさが先に出てる。それは相手に言われたこと？ それとも、そう感じたこと？`;
     case 3:
-      return [
-        `（命式を指で叩く）映し返すと、先回りしすぎて輪郭が薄くなってる感じ。`,
-        `分かってもらえた？ それとも違う？`,
-      ].join("\n");
+      return `*命式の札を指でとんと叩く* 先回りしすぎて輪郭が薄くなってる感じがする。心当たりある？`;
     case 4:
-      return [
-        `（目を見据える）核心よ。優しさは美点。でも先回りしすぎると薄くなる。`,
-        `いまは守りすぎと開きすぎ、どっちに寄ってる？`,
-      ].join("\n");
+      return `*机に肘をついて、じっと見る* 優しさは美点。でも先回りしすぎると薄くなる。今日から動くなら、どっちがしっくりくる？ 1. 返事を一呼吸置いてから返す 2. 自分の希望を一行書く`;
     case 5:
     default:
-      return [
-        `（札をたたんで席を少し引く）ここまでが鑑定の区切り。今夜やることは一つ。返事を一呼吸置いてから返す。`,
-        `できる？ それとも別の一手がいい？`,
-      ].join("\n");
+      return `*腕を組んで、ふっと笑う* 最初の「${topic}」に戻るわ。自分の分を先に取る、があたしの結論。今日ひとつだけ持ち帰るなら、何にする？ 1. 一呼吸置いて返す 2. 希望を一行書く。今日のところは、これで大丈夫？ 話してくれてありがとね。あんたの味方よ。`;
   }
 }
 
@@ -185,32 +144,16 @@ function buildMichiFallbackArc(options: { topic: string; turn: number }): string
   const topic = options.topic;
   switch (options.turn) {
     case 1:
-      return [
-        `（杖を立てかけ、気質の札をそっと並べる）ほほほ、AI の占い師、導｜メンターじゃよ。「${topic}」か…そうじゃな。`,
-        `5つの気質は、もともと整えたい気持ちと揺れる気持ちのバランスを映す道具じゃ。`,
-        `最初の当てはめとして、無理に急がなくてよい傾向に見えるぞ。いまの心はどちらに近いかの？`,
-      ].join("\n");
+      return `*杖を立てかけ、目を細めてほほえとむ* 今日は「${topic}」、これを見ていく感じで合っておるかの？ 先にわしの見立てを言うとな、答えを急ぐより、安心して考えられる場所を先に作るのがよさそうじゃ。気質は未来を決めるものではなく、いまの傾向を映す鏡じゃ。この答え、近いかの？`;
     case 2:
-      return [
-        `（目を細めてほほえとむ）その言葉、大事じゃな。「${topic}」の奥に、正しさより安心を求めている気配がある。`,
-        `実は一番引っかかっているのは、そこではないかの？`,
-      ].join("\n");
+      return `*気質の札をゆっくり揃える* 「${topic}」の奥に、正しさより安心を求めている気配がある。それは相手に言われたことかの？ それとも、そう感じたことかの？`;
     case 3:
-      return [
-        `（気質の札をゆっくり揃える）映し返すと、整えたい気持ちが先行して、揺れる気持ちを後回しにしておるようじゃ。`,
-        `分かってもらえたかの？ それとも違う色合いかの？`,
-      ].join("\n");
+      return `*杖を立てかけ、目を細めてほほえとむ* 整えたい気持ちが先行して、揺れる気持ちを後回しにしておるのかもな。心当たりあるかの？`;
     case 4:
-      return [
-        `（静かに杖に手を添える）核心はひとつ。急がなくてよいのに、急がねばと自分を急かしておる。`,
-        `いまのあなたには、どちらが近いからの？`,
-      ].join("\n");
+      return `*気質の札をゆっくり揃える* 急がなくてよいのに、急がねばと自分を急かしておる。今夜できそうな一手はどっちじゃ？ 1. 短いメモを一枚書く 2. 信頼できる人に一言送る`;
     case 5:
     default:
-      return [
-        `（灯を残して席を引く）ここまでが今夜の鑑定の区切りじゃ。「短いメモを一枚書く」か「信頼できる人に一言送る」か。`,
-        `どれが心に合うかの？`,
-      ].join("\n");
+      return `*灯を残して席を引く* 最初の「${topic}」に戻るぞ。安心できる場所を先に作る、がわしの結論じゃ。今日ひとつだけ持ち帰るなら、何にする？ 1. 短いメモ 2. 一言送る。今日のところは、これで大丈夫かの？ 話してくれてありがとう。`;
   }
 }
 
@@ -220,49 +163,37 @@ function buildYouFallbackArc(options: {
   turn: number;
 }): string {
   const topic = options.topic;
-  const card =
-    typeof options.entry?.tarotCardNumber === "number"
+  const draws =
+    options.entry?.tarotDraws && options.entry.tarotDraws.length === 3
+      ? options.entry.tarotDraws
+      : null;
+  const air = draws?.[0];
+  const hook = draws?.[1];
+  const key = draws?.[2];
+  const airCard = air
+    ? MAJOR_ARCANA.find((c) => c.number === air.cardNumber)
+    : typeof options.entry?.tarotCardNumber === "number"
       ? MAJOR_ARCANA.find((c) => c.number === options.entry?.tarotCardNumber)
       : null;
-  const isReversed = options.entry?.tarotIsReversed === true;
-  const orientation = isReversed ? "逆位置" : "正位置";
-  const meaning = card
-    ? isReversed
-      ? card.reversed
-      : card.upright
-    : null;
-  const cardLine = card
-    ? `これね、あなたがめくった「${card.name}」は ${orientation}。もともとの意味は「${meaning ?? card.keywords[0] ?? "流れ"}」。`
-    : `いまの札感、前に進む勇気と、ちょっと本音の回避注意が同居してる感じ。`;
+  const airOrient =
+    air?.isReversed === true || options.entry?.tarotIsReversed === true
+      ? "逆位置"
+      : "正位置";
 
   switch (options.turn) {
     case 1:
-      return [
-        `（カードをそっと机に並べて、あなたの目をまっすぐ見る）やっほー、AI 占い師の陽だよ！「${topic}」ね、わかったー。`,
-        `${cardLine}`,
-        `最初の当てはめとして、好き嫌いより距離の取り方がテーマっぽいよ。どう感じる？`,
-      ].join("\n");
+      return airCard
+        ? `*めくった札をこっちに向けて見せる* 今日は「${topic}」、これを一緒に見ていく感じで合ってる？ 結論から言うとね、焦って答えを出すより、自分がどうしたいかを一回確かめるタイミングだと思う。今の空気は「${airCard.name}」の${airOrient}。${hook ? `引っかかりは「${hook.cardName}」、` : ""}${key ? `抜ける鍵は「${key.cardName}」。` : ""}どこが一番引っかかった？`
+        : `*カードを胸の前でそろえる* 今日は「${topic}」、これを一緒に見ていく感じで合ってる？ 結論から言うとね、いまは札のデータがないから、お話の内容から一緒に見ていくね。焦らず自分の気持ちを確かめるタイミングっぽい。この答え、近い？`;
     case 2:
-      return [
-        `（カードの縁を指でなぞる）その話、めっちゃ分かる。「${topic}」の奥、相手より自分の間合いが気になってない？`,
-        `実は一番引っかかってるの、そこじゃない？`,
-      ].join("\n");
+      return `*カードの縁を指でとんとん叩く* 「${topic}」って言ってたよね。${airCard ? `今の空気の「${airCard.name}」は${airOrient}で、` : ""}${hook ? `引っかかりの「${hook.cardName}」、` : ""}${key ? `抜ける鍵の「${key.cardName}」も` : ""}悩みへの当てはめとして距離の取り方がテーマっぽい。どれが一番刺さった？`;
     case 3:
-      return [
-        `（正逆の札を軽く見せる）${orientation}の「${card?.name ?? "この札"}」を映すと、明るさで守りつつ本音を後回しにしてる色もあるんだよね。`,
-        `分かってもらえた？ それとも違う？`,
-      ].join("\n");
+      return `*ちょっと声を落として、まっすぐ見る* ${hook ? `引っかかりの「${hook.cardName}」を軸にすると、` : ""}明るさで守りつつ本音を後回しにしてる色もあるかも。心当たりある？`;
     case 4:
-      return [
-        `（目を見て、声を少し落とす）核心はね。明るさは逃げじゃなく、自分を守る選択でもある。`,
-        `いまのあなた、守りと開きどっちに寄りすぎてる？`,
-      ].join("\n");
+      return `*めくった札をこっちに向けて見せる* ${key ? `抜ける鍵の「${key.cardName}」は、` : ""}迷いを強みの裏返しに読めるよ。今日から動くなら、どっちがしっくりくる？ 1. 短い一言を送る 2. 送る前に一行メモする`;
     case 5:
     default:
-      return [
-        `（カードを束ねてウインク）ここまでが鑑定終了の区切り！今夜は短い連絡をひとつだけ。絵文字でも全然OK。`,
-        `やってみる？それとも別の一手がいい？`,
-      ].join("\n");
+      return `*カードを束ねて、机の真ん中に置く* 最初の「${topic}」に戻るね。${airCard ? `${airCard.name}の${airOrient}を含む 3 枚は、` : ""}希望が見えにくくなってるだけでなくなってはいない、がうちの結論。今日ひとつだけ持ち帰るなら、何にする？ 1. 返事を待たない一言を送る 2. 送る前に一行メモする。今日のところは、これで大丈夫？ 話してくれてありがとね。`;
   }
 }
 
@@ -316,7 +247,7 @@ function fallbackReply(
 ): string {
   return buildHallFallbackReply({
     specialistId: detectSpecialistId(systemPrompt, options?.specialistId),
-    topic: extractTopic(userPrompt),
+    topic: extractTopic(systemPrompt, userPrompt),
     entry: options?.entry,
     bloodType: options?.bloodType,
     dayPillarLabel: options?.dayPillarLabel,

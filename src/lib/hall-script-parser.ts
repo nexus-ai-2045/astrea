@@ -1,5 +1,5 @@
-// 館の応答テキストをト書き（narration）とセリフ（dialogue）へ分割する。
-// 全角／半角カッコとアスタリスク囲みは情景描写、それ以外は発話として扱う。
+// 館の応答をト書き（narration）とセリフ（dialogue）へ分割する。
+// Zeta 風: 半角 *…* のみをト書きとする（セリフ中のカッコが地の文に化ける事故を防ぐ）。
 
 export type HallScriptKind = "narration" | "dialogue";
 
@@ -8,12 +8,13 @@ export type HallScriptSegment = {
   text: string;
 };
 
-/** （…） / (…) / *…* をト書き区間として走査する */
-const NARRATION_SCAN_RE = /（[^）]*）|\([^)]*\)|\*[^*]+\*/g;
+/** *…* のみ（**強調**や閉じ忘れはト書きにしない） */
+const NARRATION_SCAN_RE = /(?<!\*)\*([^*]+)\*(?!\*)/g;
 
 /**
  * 占い師応答をト書き／セリフの並びへ分割する。
  * 空の区間は捨て、隣接する同種セグメントは結合する。
+ * 改行は表示用に空白へ正規化する（並び順で制御する前提）。
  */
 export function parseHallScript(text: string): HallScriptSegment[] {
   const source = text ?? "";
@@ -27,9 +28,9 @@ export function parseHallScript(text: string): HallScriptSegment[] {
     if (index > cursor) {
       pushSegment(segments, "dialogue", source.slice(cursor, index));
     }
-    const raw = match[0];
-    pushSegment(segments, "narration", stripNarrationMarkers(raw));
-    cursor = index + raw.length;
+    const inner = (match[1] ?? "").trim();
+    pushSegment(segments, "narration", inner);
+    cursor = index + match[0].length;
   }
 
   if (cursor < source.length) {
@@ -37,19 +38,6 @@ export function parseHallScript(text: string): HallScriptSegment[] {
   }
 
   return segments;
-}
-
-function stripNarrationMarkers(raw: string): string {
-  if (
-    (raw.startsWith("（") && raw.endsWith("）")) ||
-    (raw.startsWith("(") && raw.endsWith(")"))
-  ) {
-    return raw.slice(1, -1).trim();
-  }
-  if (raw.startsWith("*") && raw.endsWith("*") && raw.length >= 2) {
-    return raw.slice(1, -1).trim();
-  }
-  return raw.trim();
 }
 
 function pushSegment(
@@ -65,4 +53,10 @@ function pushSegment(
     return;
   }
   segments.push({ kind, text: normalized });
+}
+
+/** 画面／TTS 前の簡易点検（* が偶数か） */
+export function hallScriptAsteriskBalanced(text: string): boolean {
+  const count = (text.match(/\*/g) ?? []).length;
+  return count % 2 === 0;
 }

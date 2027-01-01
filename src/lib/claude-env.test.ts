@@ -1,14 +1,39 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { childEnv } from "./claude-cli";
 
-const touched: string[] = [];
-function setEnv(key: string, value: string) {
-  touched.push(key);
+const KEYS = [
+  "ANTHROPIC_BASE_URL",
+  "ANTHROPIC_API_KEY",
+  "ANTHROPIC_AUTH_TOKEN",
+  "CLAUDE_CODE_OAUTH_TOKEN",
+  "SOME_UNRELATED_VAR",
+  "LOCAL_TTS_URL",
+  "GEMINI_API_KEY",
+] as const;
+
+let snapshot: Record<string, string | undefined> = {};
+
+beforeEach(() => {
+  snapshot = {};
+  for (const key of KEYS) {
+    snapshot[key] = process.env[key];
+  }
+});
+
+afterEach(() => {
+  for (const key of KEYS) {
+    const prev = snapshot[key];
+    if (prev === undefined) {
+      delete process.env[key];
+    } else {
+      process.env[key] = prev;
+    }
+  }
+});
+
+function setEnv(key: (typeof KEYS)[number], value: string) {
   process.env[key] = value;
 }
-afterEach(() => {
-  for (const k of touched.splice(0)) delete process.env[k];
-});
 
 describe("childEnv", () => {
   // Claude Code セッションの中から dev server を起動すると ANTHROPIC_BASE_URL を
@@ -35,6 +60,7 @@ describe("childEnv", () => {
   });
 
   test("未設定なら生えてこない", () => {
+    delete process.env.CLAUDE_CODE_OAUTH_TOKEN;
     expect(childEnv().CLAUDE_CODE_OAUTH_TOKEN).toBeUndefined();
   });
 

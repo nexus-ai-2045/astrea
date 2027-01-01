@@ -6,10 +6,32 @@ import {
   HALL_SPECIALISTS,
   buildHallSystemPrompt,
   buildHallSummarySystemPrompt,
+  buildHallUserPrompt,
   getHallSpecialist,
   hallGreetingLine,
   isHallSpecialistId,
 } from "./hall-specialists";
+
+const threeDraws = [
+  {
+    slot: "air" as const,
+    cardNumber: 0,
+    cardName: "愚者",
+    isReversed: false,
+  },
+  {
+    slot: "hook" as const,
+    cardNumber: 1,
+    cardName: "魔術師",
+    isReversed: true,
+  },
+  {
+    slot: "key" as const,
+    cardNumber: 17,
+    cardName: "星",
+    isReversed: false,
+  },
+];
 
 describe("館の専門キャラ", () => {
   it("5 人（静・動・導・陽・手）が定義されている", () => {
@@ -51,13 +73,34 @@ describe("館の専門キャラ", () => {
       expect(prompt).toMatch(/霊能力/);
       expect(prompt).toMatch(/罵倒/);
       expect(prompt).toContain(s.craft);
-      expect(prompt).toMatch(/5 往復の会話構造|往復目/);
-      expect(prompt).toMatch(/理屈説明|もともとの意味|核心の一言|前向きな送り出し/);
-      expect(prompt).toMatch(/ト書き|情景/);
+      expect(prompt).toMatch(/往復ごとの役割|5 往復目/);
+      expect(prompt).toMatch(/答え先出し|持ち帰り/);
+      expect(prompt).toMatch(/半角アスタリスク|\*カード/);
+      expect(prompt).not.toMatch(/必ず開かれた問いかけで終わる/);
       for (const r of CRISIS_RESOURCES) {
         expect(prompt).toContain(`${r.name}: ${r.contact}`);
       }
     }
+  });
+
+  it("user prompt に往復番号を注入し、他ブース履歴を絞る", () => {
+    const prompt = buildHallUserPrompt({
+      specialistId: "you",
+      turn: 5,
+      message: "うん、メモにする",
+      history: [
+        { role: "user", content: "好きな人に連絡したい", specialistId: "sei" },
+        { role: "assistant", content: "星座の話", specialistId: "sei" },
+        { role: "user", content: "カード見て", specialistId: "you" },
+        { role: "assistant", content: "愚者だね", specialistId: "you" },
+      ],
+    });
+    expect(prompt).toMatch(/いまの往復: 5 \/ 5/);
+    expect(prompt).toMatch(/持ち帰り 1 つ/);
+    expect(prompt).toContain("カード見て");
+    expect(prompt).not.toContain("星座の話");
+    expect(prompt).toMatch(/共通ルールの順番/);
+    expect(prompt).not.toMatch(/短く返答してください/);
   });
 
   it("占術コンテキストがキャラごとに分離される", () => {
@@ -75,6 +118,7 @@ describe("館の専門キャラ", () => {
         tarotCardNumber: null,
         tarotCardName: null,
         tarotIsReversed: null,
+        tarotDraws: null,
         lightChoices: {},
         palmFeatures: {},
       },
@@ -117,11 +161,15 @@ describe("館の専門キャラ", () => {
         tarotCardNumber: 0,
         tarotCardName: "愚者",
         tarotIsReversed: false,
+        tarotDraws: threeDraws,
         lightChoices: {},
         palmFeatures: {},
       },
     });
     expect(youPrompt).toContain("愚者");
+    expect(youPrompt).toContain("魔術師");
+    expect(youPrompt).toContain("星");
+    expect(youPrompt).toContain("今の空気");
     expect(youPrompt).toContain("タロット");
     expect(youPrompt).not.toContain("### 性格分析");
 
@@ -136,6 +184,7 @@ describe("館の専門キャラ", () => {
         tarotCardNumber: null,
         tarotCardName: null,
         tarotIsReversed: null,
+        tarotDraws: null,
         lightChoices: {},
         palmFeatures: { life: "clear", head: "curve", heart: "fine" },
       },
@@ -172,7 +221,8 @@ describe("館の専門キャラ", () => {
     expect(hallGreetingLine("you")).toMatch(/やっほー|陽/);
     expect(hallGreetingLine("tesou")).toMatch(/手相見|積み重ね/);
     for (const id of ["sei", "dou", "michi", "you", "tesou"] as const) {
-      expect(hallGreetingLine(id)).toMatch(/（.+）/);
+      expect(hallGreetingLine(id)).toMatch(/\*[^*]+\*/);
+      expect(hallGreetingLine(id)).not.toMatch(/（.+）/);
     }
     expect(getHallSpecialist("michi").blurb).toMatch(/魔法使い|ほほほ/);
     expect(getHallSpecialist("you").blurb).toMatch(/ギャル|ガチ勢|恋愛/);
@@ -185,7 +235,7 @@ describe("館の専門キャラ", () => {
       saju: calculateSaju("1990-05-15"),
       bigFive: scoreBigFive(neutralBigFiveAnswers()),
     });
-    expect(michi).toMatch(/ほほほ|おじいちゃん魔法使い/);
+    expect(michi).toMatch(/ほほほ/);
 
     const you = buildHallSystemPrompt({
       specialistId: "you",
@@ -194,7 +244,7 @@ describe("館の専門キャラ", () => {
       saju: calculateSaju("1990-05-15"),
       bigFive: scoreBigFive(neutralBigFiveAnswers()),
     });
-    expect(you).toMatch(/逆位置|恋愛経験|ギャル/);
+    expect(you).toMatch(/逆位置|ギャル|スリーカード|3 枚/);
     expect(buildHallSummarySystemPrompt("michi")).toMatch(/ほほほ/);
     expect(buildHallSummarySystemPrompt("you")).toMatch(/ギャル口調/);
     expect(buildHallSummarySystemPrompt("tesou")).toMatch(/手相見|積み重ね/);

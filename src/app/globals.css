@@ -508,16 +508,15 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 .tarot-card__back {
   background: linear-gradient(
-    135deg,
-    #1a0a3e 0%,
-    #2d1b69 40%,
-    #1a0a3e 60%,
-    #0d0520 100%
+    145deg,
+    #1a120c 0%,
+    #2a1c12 40%,
+    #120e0b 100%
   );
-  border: 1px solid rgba(218, 165, 32, 0.25);
+  border: 1.5px solid rgba(232, 196, 140, 0.55);
   box-shadow:
-    0 0 12px rgba(139, 92, 246, 0.15),
-    inset 0 0 30px rgba(88, 28, 135, 0.3);
+    0 0 14px rgba(201, 165, 109, 0.18),
+    inset 0 0 24px rgba(90, 60, 30, 0.35);
 }
 
 .tarot-card__back-pattern {
@@ -591,10 +590,117 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   opacity: 0.92;
 }
 
-/* 占いの館: 立ち絵トーン統一（館の照明に寄せる） */
+/* 占いの館: 立ち絵トーン統一（館の照明に寄せる）＋ブースへのフェードなじませ */
+.hall-portrait-blend {
+  -webkit-mask-image:
+    linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%),
+    linear-gradient(180deg, transparent 0%, #000 10%, #000 78%, transparent 100%),
+    radial-gradient(ellipse 70% 85% at 50% 42%, #000 55%, transparent 100%);
+  mask-image:
+    linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%),
+    linear-gradient(180deg, transparent 0%, #000 10%, #000 78%, transparent 100%),
+    radial-gradient(ellipse 70% 85% at 50% 42%, #000 55%, transparent 100%);
+  -webkit-mask-composite: source-in, source-in;
+  mask-composite: intersect;
+}
+
+.hall-avatar-stage {
+  border: none;
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(42, 30, 22, 0.35), transparent 62%),
+    linear-gradient(180deg, rgba(24, 18, 14, 0.2) 0%, rgba(12, 9, 7, 0.05) 100%);
+}
+
 .hall-portrait {
   filter: sepia(0.14) saturate(0.88) brightness(0.94) contrast(1.04);
   transition: filter 400ms ease, opacity 400ms ease;
+}
+
+.hall-tarot-tray-live {
+  display: flex;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.35rem 0.5rem;
+  background: linear-gradient(
+    180deg,
+    rgba(18, 12, 9, 0.15) 0%,
+    rgba(18, 12, 9, 0.72) 100%
+  );
+}
+
+.hall-tarot-tray-card {
+  width: 72px;
+  text-align: center;
+  opacity: 0.72;
+  transition: opacity 240ms ease, transform 240ms ease, filter 240ms ease;
+}
+
+.hall-tarot-tray-card--highlight {
+  opacity: 1;
+  transform: translateY(-4px) scale(1.04);
+  filter: drop-shadow(0 0 10px rgba(232, 196, 140, 0.45));
+}
+
+.hall-tarot-tray-card__face {
+  width: 56px;
+  height: 84px;
+  margin: 0 auto;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(232, 196, 140, 0.45);
+  background: #1a120c;
+}
+
+.hall-tarot-tray-card__art,
+.hall-tarot-tray-card__placeholder {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.hall-tarot-tray-card__placeholder {
+  background: linear-gradient(160deg, #2a1c14, #120e0b);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  color: #e8dcc8;
+  text-align: center;
+  padding: 4px;
+  line-height: 1.2;
+}
+
+.hall-tarot-tray-card__label {
+  margin-top: 0.25rem;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: #e8c48c;
+}
+
+.hall-tarot-tray-card__name {
+  font-size: 10px;
+  color: #f7edd8;
+  line-height: 1.25;
+}
+
+.tarot-card__back-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  z-index: 2;
+}
+
+.tarot-card__back--art .tarot-card__back-pattern {
+  opacity: 0;
+}
+
+.tarot-card__back-svg {
+  width: 78%;
+  height: 78%;
 }
 
 .hall-portrait--sei {

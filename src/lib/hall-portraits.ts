@@ -6,12 +6,21 @@ import {
 
 export const HALL_PORTRAIT_FALLBACK = "/images/astrea-full.webp";
 
+/**
+ * 手｜手相見の本立ち絵差し替え先（アート生成後に置けば即切替）:
+ *   public/images/portraits/palm-reader.jpg
+ * 未配置時は次のフォールバックへ落ちる。
+ */
+export const HALL_TESOU_PORTRAIT_PRIMARY =
+  "/images/portraits/palm-reader.jpg";
+export const HALL_TESOU_PORTRAIT_FALLBACK = "/images/hall/tesou.svg";
+
 const PORTRAIT_BY_ID: Record<HallSpecialistId, string> = {
   sei: "/images/astrea-full.webp",
   dou: "/images/hall/dou.webp",
   michi: "/images/hall/mentor-sage.jpg",
   you: "/images/hall/you.webp",
-  tesou: "/images/hall/tesou.svg",
+  tesou: HALL_TESOU_PORTRAIT_PRIMARY,
 };
 
 export type HallPortraitTone =
@@ -26,6 +35,21 @@ export function getHallPortraitSrc(
 ): string {
   if (!isHallSpecialistId(specialistId)) return HALL_PORTRAIT_FALLBACK;
   return PORTRAIT_BY_ID[specialistId];
+}
+
+/** 立ち絵候補（先頭から試し、onError で次へ） */
+export function getHallPortraitSrcCandidates(
+  specialistId: HallSpecialistId | string | null | undefined,
+): string[] {
+  if (!isHallSpecialistId(specialistId)) return [HALL_PORTRAIT_FALLBACK];
+  if (specialistId === "tesou") {
+    return [
+      HALL_TESOU_PORTRAIT_PRIMARY,
+      HALL_TESOU_PORTRAIT_FALLBACK,
+      HALL_PORTRAIT_FALLBACK,
+    ];
+  }
+  return [PORTRAIT_BY_ID[specialistId], HALL_PORTRAIT_FALLBACK];
 }
 
 export function getHallPortraitTone(

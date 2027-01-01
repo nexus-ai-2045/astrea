@@ -66,6 +66,18 @@ export async function POST(request: NextRequest) {
   const bigFive = JSON.parse(row.bigFiveJson) as BigFiveScores;
   const entry = parseEntryJson(row.entryJson);
 
+  const history = row.messages.map((m) => ({
+    role: m.role,
+    content: m.content,
+    specialistId: isHallSpecialistId(m.specialistId)
+      ? m.specialistId
+      : undefined,
+  }));
+
+  const turn =
+    history.filter((m) => m.role === "user" && m.specialistId === specialistId)
+      .length + 1;
+
   const systemPrompt = buildHallSystemPrompt({
     specialistId,
     topic: row.topic,
@@ -77,23 +89,13 @@ export async function POST(request: NextRequest) {
     overrideSystemPrompt,
   });
 
-  const history = row.messages.map((m) => ({
-    role: m.role,
-    content: m.content,
-    specialistId: isHallSpecialistId(m.specialistId)
-      ? m.specialistId
-      : undefined,
-  }));
-
   const userPrompt = buildHallUserPrompt({
     history,
     message: payload.message.trim(),
     specialistId,
+    turn,
+    targetTurns: HALL_TARGET_TURNS,
   });
-
-  const turn =
-    history.filter((m) => m.role === "user" && m.specialistId === specialistId)
-      .length + 1;
 
   const llm = await runHallLlm({
     sessionId: row.id,

@@ -2,8 +2,29 @@ import { describe, expect, it } from "vitest";
 import { buildHallFallbackReply } from "./hall-llm";
 import { HALL_SPECIALIST_IDS } from "./hall-specialists";
 
+const threeDraws = [
+  {
+    slot: "air" as const,
+    cardNumber: 0,
+    cardName: "愚者",
+    isReversed: false,
+  },
+  {
+    slot: "hook" as const,
+    cardNumber: 1,
+    cardName: "魔術師",
+    isReversed: true,
+  },
+  {
+    slot: "key" as const,
+    cardNumber: 17,
+    cardName: "星",
+    isReversed: false,
+  },
+];
+
 describe("館のフォールバック応答", () => {
-  it("5キャラで口調と占術モチーフが違う", () => {
+  it("5キャラで口調と占術モチーフが違う（* ト書き）", () => {
     const replies = Object.fromEntries(
       HALL_SPECIALIST_IDS.map((id) => [
         id,
@@ -18,6 +39,7 @@ describe("館のフォールバック応答", () => {
             tarotCardNumber: 0,
             tarotCardName: "愚者",
             tarotIsReversed: false,
+            tarotDraws: threeDraws,
             lightChoices: {},
             palmFeatures: { life: "clear", head: "curve", heart: "up" },
           },
@@ -25,31 +47,27 @@ describe("館のフォールバック応答", () => {
       ]),
     );
 
-    expect(replies.sei).toMatch(/星|静｜アストレア/);
-    expect(replies.sei).toMatch(/（.+）/);
-    expect(replies.sei).toMatch(/もとも|象徴|当てはめ/);
+    expect(replies.sei).toMatch(/星|答え/);
+    expect(replies.sei).toMatch(/\*[^*]+\*/);
+    expect(replies.sei).not.toMatch(/（.+）/);
 
-    expect(replies.dou).toMatch(/新宿の母|ズバッ|血液型/);
-    expect(replies.dou).toMatch(/（.+）/);
-    expect(replies.dou).toMatch(/壬戌|日柱|当てはめ/);
+    expect(replies.dou).toMatch(/自分の分|日柱|壬戌/);
+    expect(replies.dou).toMatch(/\*[^*]+\*/);
 
-    expect(replies.michi).toMatch(/ほほほ|メンター|気質/);
-    expect(replies.michi).toMatch(/（.+）/);
-    expect(replies.michi).toMatch(/そうじゃな|当てはめ/);
+    expect(replies.michi).toMatch(/ほほほ|見立て/);
+    expect(replies.michi).toMatch(/\*[^*]+\*/);
 
-    expect(replies.you).toMatch(/陽だよ|やっほー|愚者/);
-    expect(replies.you).toMatch(/（.+）/);
-    expect(replies.you).toMatch(/正位置|めくった/);
+    expect(replies.you).toMatch(/愚者|今の空気|結論から/);
+    expect(replies.you).toMatch(/\*[^*]+\*/);
 
-    expect(replies.tesou).toMatch(/手｜手相見|AI の占い師/);
-    expect(replies.tesou).toMatch(/（.+）/);
-    expect(replies.tesou).toMatch(/くっきり|ゆるくカーブ|上向き|もともと/);
+    expect(replies.tesou).toMatch(/手相見|生命線|くっきり/);
+    expect(replies.tesou).toMatch(/\*[^*]+\*/);
 
     const set = new Set(Object.values(replies));
     expect(set.size).toBe(5);
   });
 
-  it("5往復目フォールバックは鑑定の区切りを明示する", () => {
+  it("5往復目フォールバックは持ち帰りと区切り確認で終わる", () => {
     for (const id of HALL_SPECIALIST_IDS) {
       const reply = buildHallFallbackReply({
         specialistId: id,
@@ -62,11 +80,14 @@ describe("館のフォールバック応答", () => {
           tarotCardNumber: 0,
           tarotCardName: "愚者",
           tarotIsReversed: true,
+          tarotDraws: threeDraws,
           lightChoices: {},
           palmFeatures: { life: "clear", head: "curve", heart: "up" },
         },
       });
-      expect(reply).toMatch(/区切り|鑑定終了|今夜/);
+      expect(reply).toMatch(/持ち帰るなら|持ち帰り/);
+      expect(reply).toMatch(/大丈夫/);
+      expect(reply).toMatch(/\*[^*]+\*/);
     }
   });
 
@@ -76,6 +97,7 @@ describe("館のフォールバック応答", () => {
       tarotCardNumber: null,
       tarotCardName: null,
       tarotIsReversed: null,
+      tarotDraws: null,
       lightChoices: {},
       palmFeatures: { life: "soft", head: "long", heart: "fine" },
     };
@@ -91,8 +113,8 @@ describe("館のフォールバック応答", () => {
     expect(turns[0]).toMatch(/やわらかめ|長め|細やか/);
     expect(turns[1]).toMatch(/やわらかめ|生き方/);
     expect(turns[2]).toMatch(/長め|細やか/);
-    expect(turns[3]).toMatch(/核心|やわらかめ|長め|細やか/);
-    expect(turns[4]).toMatch(/今夜の一手|長め|細やか/);
+    expect(turns[3]).toMatch(/しっくり|メモ|深呼吸/);
+    expect(turns[4]).toMatch(/持ち帰るなら|大丈夫/);
     expect(new Set(turns).size).toBe(5);
   });
 });

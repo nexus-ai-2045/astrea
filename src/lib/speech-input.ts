@@ -95,9 +95,16 @@ export function createSpeechInputSession(options: {
     },
     stop: () => {
       try {
-        recognition.stop();
+        recognition.onresult = null;
+        recognition.onerror = null;
+        recognition.onend = null;
+        recognition.abort();
       } catch {
-        // no-op
+        try {
+          recognition.stop();
+        } catch {
+          // no-op
+        }
       }
     },
   };

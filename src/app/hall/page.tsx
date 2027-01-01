@@ -12,14 +12,15 @@ import {
   type FormEvent,
 } from "react";
 import AvatarStage, { type AvatarMode } from "@/components/hall/AvatarStage";
-import DialoguePace from "@/components/hall/DialoguePace";
 import HallAdvMessage from "@/components/hall/HallAdvMessage";
 import HallDebugPanel, {
   type HallDebugSnapshot,
 } from "@/components/hall/HallDebugPanel";
 import HallFeedbackButton from "@/components/hall/HallFeedbackButton";
 import HallTarotPick from "@/components/hall/HallTarotPick";
+import HallTarotTray from "@/components/hall/HallTarotTray";
 import SpecialistSelect from "@/components/hall/SpecialistSelect";
+import type { HallTarotDraw } from "@/lib/hall-tarot-draw";
 import {
   DEFAULT_HALL_APPEARANCE,
   hallBrightnessClassName,
@@ -67,6 +68,7 @@ type EntryForm = {
   lightChoices: Record<string, string>;
   tarotCardNumber: number | null;
   tarotIsReversed: boolean | null;
+  tarotDraws: HallTarotDraw[] | null;
   palmFeatures: HallPalmFeatures;
 };
 
@@ -78,6 +80,7 @@ const INITIAL_FORM: EntryForm = {
   lightChoices: {},
   tarotCardNumber: null,
   tarotIsReversed: null,
+  tarotDraws: null,
   palmFeatures: {},
 };
 
@@ -210,6 +213,7 @@ function HallPageInner() {
         case "you":
           return {
             ...base,
+            tarotDraws: nextForm.tarotDraws,
             tarotCardNumber: nextForm.tarotCardNumber,
             tarotIsReversed: nextForm.tarotIsReversed,
           };
@@ -361,23 +365,28 @@ function HallPageInner() {
       setListening(false);
       return;
     }
-    micDraftRef.current = input;
+    // 認識開始時の下書きを固定し、interim は置換、final で確定（重複追記を防ぐ）
+    const baseDraft = input;
+    micDraftRef.current = baseDraft;
     const sessionMic = createSpeechInputSession({
       onResult: ({ transcript, isFinal }) => {
-        if (!transcript) return;
-        const draft = micDraftRef.current.trim();
-        if (!isFinal) {
-          setInput(draft ? `${draft} ${transcript}` : transcript);
-          return;
+        const base = micDraftRef.current;
+        const joined = transcript
+          ? base.trim()
+            ? `${base.trim()} ${transcript}`
+            : transcript
+          : base;
+        setInput(joined);
+        if (isFinal) {
+          micDraftRef.current = joined;
         }
-        setInput(draft ? `${draft} ${transcript}` : transcript);
-        micDraftRef.current = draft ? `${draft} ${transcript}` : transcript;
       },
       onEnd: () => {
         micSessionRef.current = null;
         setListening(false);
       },
       onError: () => {
+        micSessionRef.current?.stop();
         micSessionRef.current = null;
         setListening(false);
       },
@@ -551,21 +560,22 @@ function HallPageInner() {
             {activeSpecialist === "you" ? (
               <fieldset className="space-y-3">
                 <legend className="text-sm text-[#f3e6d0]">
-                  裏向きのカードを 1 枚めくる
+                  裏向きのカードを 3 枚めくる
                 </legend>
                 <HallTarotPick
                   value={
-                    form.tarotCardNumber != null &&
-                    typeof form.tarotIsReversed === "boolean"
+                    form.tarotDraws && form.tarotDraws.length === 3
                       ? {
-                          tarotCardNumber: form.tarotCardNumber,
-                          tarotIsReversed: form.tarotIsReversed,
+                          tarotDraws: form.tarotDraws,
+                          tarotCardNumber: form.tarotDraws[0]!.cardNumber,
+                          tarotIsReversed: form.tarotDraws[0]!.isReversed,
                         }
                       : null
                   }
                   onChange={(next) =>
                     setForm((f) => ({
                       ...f,
+                      tarotDraws: next.tarotDraws,
                       tarotCardNumber: next.tarotCardNumber,
                       tarotIsReversed: next.tarotIsReversed,
                     }))
@@ -654,8 +664,7 @@ function HallPageInner() {
               disabled={
                 busy ||
                 (activeSpecialist === "you" &&
-                  (form.tarotCardNumber == null ||
-                    typeof form.tarotIsReversed !== "boolean"))
+                  !(form.tarotDraws && form.tarotDraws.length === 3))
               }
               className="hall-btn bg-[#e8c48c] px-4 py-2 text-sm text-[#1b1410]"
             >
@@ -674,7 +683,14 @@ function HallPageInner() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <DialoguePace turnCount={turnCount} />
+                {debugEnabled ? (
+                  <p
+                    className="rounded-sm border border-[#e8c48c]/25 bg-black/25 px-2 py-1 text-[11px] tracking-[0.14em] text-[#e8dcc8]"
+                    aria-label="対話の進行（デバッグ）"
+                  >
+                    {Math.min(Math.max(turnCount, 0), 5)}/5
+                  </p>
+                ) : null}
                 <button
                   type="button"
                   className={`hall-btn border px-3 text-[11px] ${
@@ -705,8 +721,8 @@ function HallPageInner() {
               </div>
             </div>
 
-            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden border border-[#d8c4a4]/25">
-              <div className="min-h-0 flex-1">
+            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+              <div className="relative min-h-0 flex-1">
                 <AvatarStage
                   mode={avatarMode}
                   name={specialist.name}
@@ -718,6 +734,17 @@ function HallPageInner() {
                   motionSettings={motionSettings}
                   immersive
                 />
+                {activeSpecialist === "you" &&
+                session.entry?.tarotDraws &&
+                session.entry.tarotDraws.length === 3 ? (
+                  <div className="pointer-events-none absolute inset-x-0 bottom-2 z-[5] px-2">
+                    <HallTarotTray
+                      draws={session.entry.tarotDraws}
+                      turnCount={turnCount}
+                      latestAssistantText={latestAssistantText}
+                    />
+                  </div>
+                ) : null}
               </div>
 
               <section className="hall-adv-textbox hall-session-chat relative z-10 px-3 py-3 sm:px-4">
@@ -865,6 +892,27 @@ function HallPageInner() {
               }}
               onOverrideSystemPromptChange={setOverrideSystemPrompt}
               onApplyPreset={(preset) => {
+                const deck = HALL_ENTRY_TAROT_OPTIONS;
+                const tarotDraws: HallTarotDraw[] = [
+                  {
+                    slot: "air",
+                    cardNumber: deck[0]!.number,
+                    cardName: deck[0]!.name,
+                    isReversed: false,
+                  },
+                  {
+                    slot: "hook",
+                    cardNumber: deck[1]!.number,
+                    cardName: deck[1]!.name,
+                    isReversed: true,
+                  },
+                  {
+                    slot: "key",
+                    cardNumber: deck[2]!.number,
+                    cardName: deck[2]!.name,
+                    isReversed: false,
+                  },
+                ];
                 const nextForm: EntryForm = {
                   ...INITIAL_FORM,
                   birthDate: preset.birthDate,
@@ -875,8 +923,9 @@ function HallPageInner() {
                     order: "c",
                     feel: "c",
                   },
-                  tarotCardNumber: HALL_ENTRY_TAROT_OPTIONS[0]?.number ?? 0,
-                  tarotIsReversed: false,
+                  tarotDraws,
+                  tarotCardNumber: tarotDraws[0]!.cardNumber,
+                  tarotIsReversed: tarotDraws[0]!.isReversed,
                   palmFeatures: {
                     life: "clear",
                     head: "curve",

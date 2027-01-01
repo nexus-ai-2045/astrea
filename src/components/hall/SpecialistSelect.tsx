@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import {
-  getHallPortraitSrc,
+  getHallPortraitSrcCandidates,
   getHallPortraitTone,
   HALL_PORTRAIT_FALLBACK,
 } from "@/lib/hall-portraits";
@@ -24,9 +24,9 @@ export default function SpecialistSelect({
   onChange,
   specialists = HALL_SPECIALISTS,
 }: SpecialistSelectProps) {
-  const [broken, setBroken] = useState<Partial<Record<HallSpecialistId, boolean>>>(
-    {},
-  );
+  const [portraitIndex, setPortraitIndex] = useState<
+    Partial<Record<HallSpecialistId, number>>
+  >({});
   const cols =
     specialists.length >= 5
       ? "grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
@@ -40,9 +40,12 @@ export default function SpecialistSelect({
     >
       {specialists.map((s) => {
         const selected = value === s.id;
-        const src = broken[s.id]
-          ? HALL_PORTRAIT_FALLBACK
-          : getHallPortraitSrc(s.id);
+        const candidates = getHallPortraitSrcCandidates(s.id);
+        const idx = Math.min(
+          portraitIndex[s.id] ?? 0,
+          Math.max(candidates.length - 1, 0),
+        );
+        const src = candidates[idx] ?? HALL_PORTRAIT_FALLBACK;
         const tone = getHallPortraitTone(s.id);
         return (
           <button
@@ -58,18 +61,25 @@ export default function SpecialistSelect({
             }`}
           >
             <div className="relative aspect-[3/4] overflow-hidden bg-[#15110f]">
-              <Image
-                src={src}
-                alt={`${s.name}の立ち絵`}
-                fill
-                sizes="(max-width:640px) 45vw, 160px"
-                className={`hall-portrait hall-portrait--${tone} object-cover object-top`}
-                onError={() =>
-                  setBroken((prev) =>
-                    prev[s.id] ? prev : { ...prev, [s.id]: true },
-                  )
-                }
-              />
+              <div className="hall-portrait-blend absolute inset-0">
+                <Image
+                  key={`${s.id}-${src}`}
+                  src={src}
+                  alt={`${s.name}の立ち絵`}
+                  fill
+                  sizes="(max-width:640px) 45vw, 160px"
+                  className={`hall-portrait hall-portrait--${tone} object-cover object-top`}
+                  onError={() =>
+                    setPortraitIndex((prev) => ({
+                      ...prev,
+                      [s.id]: Math.min(
+                        (prev[s.id] ?? 0) + 1,
+                        Math.max(candidates.length - 1, 0),
+                      ),
+                    }))
+                  }
+                />
+              </div>
               <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_55%,rgba(18,12,10,0.72)_100%)]" />
             </div>
             <div className="space-y-1 px-2.5 py-2">

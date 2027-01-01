@@ -12,7 +12,7 @@ import {
   type HallMotionSettings,
 } from "@/lib/hall-motion";
 import {
-  getHallPortraitSrc,
+  getHallPortraitSrcCandidates,
   getHallPortraitTone,
   HALL_PORTRAIT_FALLBACK,
 } from "@/lib/hall-portraits";
@@ -45,13 +45,13 @@ export default function AvatarStage({
   motionSettings = { enabled: true },
   immersive = false,
 }: AvatarStageProps) {
-  const [broken, setBroken] = useState(false);
+  const [portraitIndex, setPortraitIndex] = useState(0);
   const [reduceMotion, setReduceMotion] = useState(false);
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
   const stageRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    setBroken(false);
+    setPortraitIndex(0);
   }, [specialistId]);
 
   useEffect(() => {
@@ -64,9 +64,10 @@ export default function AvatarStage({
   }, []);
 
   const tone = getHallPortraitTone(specialistId);
-  const src = broken
-    ? HALL_PORTRAIT_FALLBACK
-    : getHallPortraitSrc(specialistId);
+  const candidates = getHallPortraitSrcCandidates(specialistId);
+  const src =
+    candidates[Math.min(portraitIndex, candidates.length - 1)] ??
+    HALL_PORTRAIT_FALLBACK;
   const frameClass = immersive
     ? "relative mx-auto h-full w-full max-w-[480px]"
     : hallPortraitFrameClassName(portraitSize);
@@ -95,7 +96,7 @@ export default function AvatarStage({
     <section
       ref={stageRef}
       aria-label={`${name}のアバター`}
-      className={`hall-avatar-stage relative overflow-hidden border border-[#d8c4a4]/40 bg-gradient-to-b from-[#2a221c] to-[#15110f] ${
+      className={`hall-avatar-stage relative overflow-hidden ${
         immersive ? "h-full min-h-0 flex-1" : ""
       } ${motionClass}`}
       onPointerMove={onPointerMove}
@@ -106,7 +107,7 @@ export default function AvatarStage({
       {mode === "standing" ? (
         portraitVisible ? (
           <div
-            className={`${frameClass} hall-motion-layer`}
+            className={`${frameClass} hall-motion-layer hall-portrait-blend`}
             style={
               motionOn
                 ? {
@@ -117,14 +118,18 @@ export default function AvatarStage({
           >
             <div className="hall-breath absolute inset-0">
               <Image
-                key={specialistId}
+                key={`${specialistId}-${src}`}
                 src={src}
                 alt={`${name}の立ち絵`}
                 fill
                 sizes="(max-width:640px) 92vw, 720px"
                 className={`hall-portrait hall-portrait--${tone} object-cover object-top`}
                 priority
-                onError={() => setBroken(true)}
+                onError={() =>
+                  setPortraitIndex((i) =>
+                    Math.min(i + 1, Math.max(candidates.length - 1, 0)),
+                  )
+                }
               />
               <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_52%,rgba(16,12,10,0.62)_100%)]" />
               <div

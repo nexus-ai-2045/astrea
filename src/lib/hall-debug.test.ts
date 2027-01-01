@@ -22,6 +22,7 @@ function sampleSession(): HallPublicSession {
       tarotCardNumber: null,
       tarotIsReversed: null,
       tarotCardName: null,
+      tarotDraws: null,
       lightChoices: {},
       palmFeatures: {},
     },

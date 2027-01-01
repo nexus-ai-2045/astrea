@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { parseHallScript } from "./hall-script-parser";
+import {
+  hallScriptAsteriskBalanced,
+  parseHallScript,
+} from "./hall-script-parser";
 
-describe("parseHallScript", () => {
-  it("全角カッコのト書きとセリフを分割する", () => {
+describe("parseHallScript (* のみト書き)", () => {
+  it("*…* をト書き、それ以外をセリフにする", () => {
     const segments = parseHallScript(
-      "（カードをそっと机に並べて、あなたの目をまっすぐ見る）今夜の札は、迷いの手前を照らしています。",
+      "*カードをそっと机に並べて、あなたの目をまっすぐ見る* 今夜の札は、迷いの手前を照らしています。",
     );
     expect(segments).toEqual([
       {
@@ -18,29 +21,29 @@ describe("parseHallScript", () => {
     ]);
   });
 
-  it("半角カッコとアスタリスク囲みもト書きとして扱う", () => {
+  it("セリフ中の全角／半角カッコはト書きにしない（読み上げから消えない）", () => {
     const segments = parseHallScript(
-      "(微笑んで灯を近づける)*静かに息を整えて* いまの気持ちを聞かせて。",
+      "連絡するなら（短くていいよ）一言でいい。*微笑む*",
     );
-    // 隣接ト書きは結合される
     expect(segments).toEqual([
       {
-        kind: "narration",
-        text: "微笑んで灯を近づける 静かに息を整えて",
+        kind: "dialogue",
+        text: "連絡するなら（短くていいよ）一言でいい。",
       },
-      { kind: "dialogue", text: "いまの気持ちを聞かせて。" },
+      { kind: "narration", text: "微笑む" },
+    ]);
+  });
+
+  it("**強調**はト書きにせずセリフ側に残す", () => {
+    const segments = parseHallScript("これは**大事**な一言だよ。");
+    expect(segments).toEqual([
+      { kind: "dialogue", text: "これは**大事**な一言だよ。" },
     ]);
   });
 
   it("ト書きだけの文も扱う", () => {
-    expect(parseHallScript("（静かに会釈する）")).toEqual([
+    expect(parseHallScript("*静かに会釈する*")).toEqual([
       { kind: "narration", text: "静かに会釈する" },
-    ]);
-  });
-
-  it("セリフだけの文は dialogue 1 件", () => {
-    expect(parseHallScript("今夜はゆっくり話しましょう。")).toEqual([
-      { kind: "dialogue", text: "今夜はゆっくり話しましょう。" },
     ]);
   });
 
@@ -49,13 +52,8 @@ describe("parseHallScript", () => {
     expect(parseHallScript("   ")).toEqual([]);
   });
 
-  it("隣接する同種セグメントを結合する", () => {
-    const segments = parseHallScript(
-      "（一歩近づく）（ランプを置く）こんにちは。 ようこそ。",
-    );
-    expect(segments).toEqual([
-      { kind: "narration", text: "一歩近づく ランプを置く" },
-      { kind: "dialogue", text: "こんにちは。 ようこそ。" },
-    ]);
+  it("アスタリスクの偶奇点検", () => {
+    expect(hallScriptAsteriskBalanced("*a* b")).toBe(true);
+    expect(hallScriptAsteriskBalanced("*a b")).toBe(false);
   });
 });

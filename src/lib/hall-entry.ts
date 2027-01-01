@@ -21,6 +21,10 @@ import {
   parsePalmFeatures,
   type HallPalmFeatures,
 } from "./hall-palm";
+import {
+  parseHallTarotDraws,
+  type HallTarotDraw,
+} from "./hall-tarot-draw";
 import { MAJOR_ARCANA, type TarotCard } from "./tarot";
 
 export {
@@ -29,6 +33,8 @@ export {
   parsePalmFeatures,
   type HallPalmFeatures,
 } from "./hall-palm";
+
+export type { HallTarotDraw } from "./hall-tarot-draw";
 
 export type HallLightChoice = {
   id: string;
@@ -84,10 +90,13 @@ export const HALL_ENTRY_TAROT_OPTIONS: readonly TarotCard[] = [
 
 export type HallEntryExtras = {
   birthTime: string | null;
+  /** 後方互換: 3 枚の先頭（今の空気） */
   tarotCardNumber: number | null;
   tarotCardName: string | null;
   /** めくった札の正逆。未選択・非タロットは null */
   tarotIsReversed: boolean | null;
+  /** 卓上スリーカード（you は長さ 3） */
+  tarotDraws: HallTarotDraw[] | null;
   lightChoices: Record<string, string>;
   palmFeatures: HallPalmFeatures;
 };
@@ -160,6 +169,7 @@ export function parseHallEntryPayload(
     tarotCardNumber: null,
     tarotCardName: null,
     tarotIsReversed: null,
+    tarotDraws: null,
     lightChoices: {},
     palmFeatures: {},
   };
@@ -238,28 +248,32 @@ export function parseHallEntryPayload(
       };
     }
     case "you": {
-      const card = resolveTarotEntryCard(payload.tarotCardNumber);
-      if (!card) {
-        return { ok: false, error: "tarotCardNumber must be one of the entry cards" };
-      }
-      if (typeof payload.tarotIsReversed !== "boolean") {
-        return { ok: false, error: "tarotIsReversed must be boolean" };
-      }
-      return {
-        ok: true,
-        value: {
-          specialistId,
-          birthDate: "2000-01-01",
-          bloodType: "unknown",
-          topic,
-          bigFiveAnswers: neutralBigFiveAnswers(),
-          extras: {
-            ...emptyExtras,
-            tarotCardNumber: card.number,
-            tarotCardName: card.name,
-            tarotIsReversed: payload.tarotIsReversed,
+      const draws = parseHallTarotDraws(payload.tarotDraws);
+      if (draws) {
+        const first = draws[0]!;
+        return {
+          ok: true,
+          value: {
+            specialistId,
+            birthDate: "2000-01-01",
+            bloodType: "unknown",
+            topic,
+            bigFiveAnswers: neutralBigFiveAnswers(),
+            extras: {
+              ...emptyExtras,
+              tarotCardNumber: first.cardNumber,
+              tarotCardName: first.cardName,
+              tarotIsReversed: first.isReversed,
+              tarotDraws: draws,
+            },
           },
-        },
+        };
+      }
+      // 実装とプロンプトを 100% 一致させるため、3 枚以外は受け付けない
+      return {
+        ok: false,
+        error:
+          "tarotDraws must be 3 cards (air/hook/key) from the entry deck",
       };
     }
     case "tesou": {
@@ -295,6 +309,7 @@ export function parseEntryJson(raw: string | null | undefined): HallEntryExtras 
     tarotCardNumber: null,
     tarotCardName: null,
     tarotIsReversed: null,
+    tarotDraws: null,
     lightChoices: {},
     palmFeatures: {},
   };
@@ -303,16 +318,20 @@ export function parseEntryJson(raw: string | null | undefined): HallEntryExtras 
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     const birthTime =
       typeof parsed.birthTime === "string" ? parsed.birthTime : null;
+    const tarotDraws = parseHallTarotDraws(parsed.tarotDraws);
     const tarotCardNumber =
-      typeof parsed.tarotCardNumber === "number"
+      tarotDraws?.[0]?.cardNumber ??
+      (typeof parsed.tarotCardNumber === "number"
         ? parsed.tarotCardNumber
-        : null;
+        : null);
     const tarotCardName =
-      typeof parsed.tarotCardName === "string" ? parsed.tarotCardName : null;
+      tarotDraws?.[0]?.cardName ??
+      (typeof parsed.tarotCardName === "string" ? parsed.tarotCardName : null);
     const tarotIsReversed =
-      typeof parsed.tarotIsReversed === "boolean"
+      tarotDraws?.[0]?.isReversed ??
+      (typeof parsed.tarotIsReversed === "boolean"
         ? parsed.tarotIsReversed
-        : null;
+        : null);
     const lightChoices: Record<string, string> = {};
     if (
       typeof parsed.lightChoices === "object" &&
@@ -339,6 +358,7 @@ export function parseEntryJson(raw: string | null | undefined): HallEntryExtras 
       tarotCardNumber,
       tarotCardName,
       tarotIsReversed,
+      tarotDraws,
       lightChoices,
       palmFeatures,
     };

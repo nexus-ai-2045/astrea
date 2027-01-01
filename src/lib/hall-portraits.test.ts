@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   getHallPortraitSrc,
+  getHallPortraitSrcCandidates,
   getHallPortraitTone,
   HALL_PORTRAIT_FALLBACK,
+  HALL_TESOU_PORTRAIT_FALLBACK,
+  HALL_TESOU_PORTRAIT_PRIMARY,
   listHallPortraitEntries,
 } from "./hall-portraits";
 import { HALL_SPECIALIST_IDS } from "./hall-specialists";
@@ -16,7 +19,18 @@ describe("館の立ち絵マッピング", () => {
     expect(getHallPortraitSrc("dou")).toBe("/images/hall/dou.webp");
     expect(getHallPortraitSrc("michi")).toBe("/images/hall/mentor-sage.jpg");
     expect(getHallPortraitSrc("you")).toBe("/images/hall/you.webp");
-    expect(getHallPortraitSrc("tesou")).toBe("/images/hall/tesou.svg");
+    expect(getHallPortraitSrc("tesou")).toBe(HALL_TESOU_PORTRAIT_PRIMARY);
+  });
+
+  it("手相見は palm-reader 受け口 → SVG フォールバック", () => {
+    expect(getHallPortraitSrcCandidates("tesou")).toEqual([
+      HALL_TESOU_PORTRAIT_PRIMARY,
+      HALL_TESOU_PORTRAIT_FALLBACK,
+      HALL_PORTRAIT_FALLBACK,
+    ]);
+    expect(HALL_TESOU_PORTRAIT_PRIMARY).toBe(
+      "/images/portraits/palm-reader.jpg",
+    );
   });
 
   it("不正な specialistId はフォールバックへ落ちる", () => {
