@@ -51,9 +51,8 @@ describe("館の専門キャラ", () => {
       expect(prompt).toMatch(/霊能力/);
       expect(prompt).toMatch(/罵倒/);
       expect(prompt).toContain(s.craft);
-      expect(prompt).toMatch(/占術の理屈説明/);
-      expect(prompt).toMatch(/自然な解釈/);
-      expect(prompt).toMatch(/深い本音の引き出し/);
+      expect(prompt).toMatch(/5 往復の会話構造|往復目/);
+      expect(prompt).toMatch(/理屈説明|もともとの意味|核心の一言|前向きな送り出し/);
       expect(prompt).toMatch(/ト書き|情景/);
       for (const r of CRISIS_RESOURCES) {
         expect(prompt).toContain(`${r.name}: ${r.contact}`);
@@ -75,6 +74,7 @@ describe("館の専門キャラ", () => {
         birthTime: "07:10",
         tarotCardNumber: null,
         tarotCardName: null,
+        tarotIsReversed: null,
         lightChoices: {},
         palmFeatures: {},
       },
@@ -116,6 +116,7 @@ describe("館の専門キャラ", () => {
         birthTime: null,
         tarotCardNumber: 0,
         tarotCardName: "愚者",
+        tarotIsReversed: false,
         lightChoices: {},
         palmFeatures: {},
       },
@@ -134,6 +135,7 @@ describe("館の専門キャラ", () => {
         birthTime: null,
         tarotCardNumber: null,
         tarotCardName: null,
+        tarotIsReversed: null,
         lightChoices: {},
         palmFeatures: { life: "clear", head: "curve", heart: "fine" },
       },

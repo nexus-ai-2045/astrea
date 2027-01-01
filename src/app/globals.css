@@ -741,11 +741,112 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 .hall-adv-narration {
-  letter-spacing: 0.02em;
+  font-size: 0.72rem;
+  line-height: 1.55;
+  letter-spacing: 0.03em;
+  font-style: italic;
+  color: rgba(120, 104, 86, 0.78);
 }
 
 .hall-adv-dialogue {
-  text-shadow: 0 1px 0 rgba(20, 12, 8, 0.45);
+  font-size: 1rem;
+  line-height: 1.75;
+  color: #fff8ee;
+  text-shadow: 0 1px 0 rgba(20, 12, 8, 0.55);
+  font-weight: 500;
+}
+
+@media (min-width: 640px) {
+  .hall-adv-narration {
+    font-size: 0.76rem;
+  }
+
+  .hall-adv-dialogue {
+    font-size: 1.05rem;
+  }
+}
+
+/* 共通ボタン反応 */
+.hall-btn {
+  min-height: 44px;
+  transition:
+    transform 120ms ease,
+    background-color 120ms ease,
+    border-color 120ms ease,
+    opacity 120ms ease;
+}
+
+.hall-btn:hover:not(:disabled) {
+  border-color: rgba(232, 196, 140, 0.7);
+}
+
+.hall-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.hall-btn:focus-visible {
+  outline: 2px solid rgba(232, 196, 140, 0.85);
+  outline-offset: 2px;
+}
+
+.hall-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.hall-shell--session {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+
+.hall-session-layout {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.hall-session-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.hall-session-chat {
+  flex: 0 0 auto;
+  max-height: min(42vh, 360px);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.hall-session-messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tarot-card {
+    transition: opacity 0.35s ease;
+  }
+
+  .tarot-card--revealed {
+    transform: none;
+    opacity: 1;
+  }
+
+  .tarot-card--hidden {
+    animation: none;
+    opacity: 0.92;
+  }
+
+  .hall-btn:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 /* 疑似 Live2D: 呼吸・キャンドル・発言オーラ */

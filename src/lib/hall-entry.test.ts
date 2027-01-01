@@ -55,23 +55,34 @@ describe("館の入口入力", () => {
     expect(parsed.ok).toBe(true);
   });
 
-  it("陽は入口カード3枚から1枚を選ぶ", () => {
-    expect(HALL_ENTRY_TAROT_OPTIONS).toHaveLength(3);
+  it("陽は入口カード3〜5枚から1枚とめくり正逆を選ぶ", () => {
+    expect(HALL_ENTRY_TAROT_OPTIONS.length).toBeGreaterThanOrEqual(3);
+    expect(HALL_ENTRY_TAROT_OPTIONS.length).toBeLessThanOrEqual(5);
     const bad = parseHallEntryPayload({
       activeSpecialist: "you",
       topic: "気分",
       tarotCardNumber: 99,
+      tarotIsReversed: false,
     });
     expect(bad.ok).toBe(false);
+
+    const missingOrientation = parseHallEntryPayload({
+      activeSpecialist: "you",
+      topic: "気分",
+      tarotCardNumber: HALL_ENTRY_TAROT_OPTIONS[0].number,
+    });
+    expect(missingOrientation.ok).toBe(false);
 
     const ok = parseHallEntryPayload({
       activeSpecialist: "you",
       topic: "気分",
       tarotCardNumber: HALL_ENTRY_TAROT_OPTIONS[0].number,
+      tarotIsReversed: true,
     });
     expect(ok.ok).toBe(true);
     if (!ok.ok) return;
     expect(ok.value.extras.tarotCardName).toBeTruthy();
+    expect(ok.value.extras.tarotIsReversed).toBe(true);
   });
 
   it("手は 3 タップの手相特徴が必須", () => {

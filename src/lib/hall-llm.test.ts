@@ -17,6 +17,7 @@ describe("館のフォールバック応答", () => {
             birthTime: "21:15",
             tarotCardNumber: 0,
             tarotCardName: "愚者",
+            tarotIsReversed: false,
             lightChoices: {},
             palmFeatures: { life: "clear", head: "curve", heart: "up" },
           },
@@ -26,19 +27,19 @@ describe("館のフォールバック応答", () => {
 
     expect(replies.sei).toMatch(/星|静｜アストレア/);
     expect(replies.sei).toMatch(/（.+）/);
-    expect(replies.sei).toMatch(/もとも|象徴|余白|引っかか/);
+    expect(replies.sei).toMatch(/もとも|象徴|当てはめ/);
 
     expect(replies.dou).toMatch(/新宿の母|ズバッ|血液型/);
     expect(replies.dou).toMatch(/（.+）/);
-    expect(replies.dou).toMatch(/壬戌|日柱|一呼吸/);
+    expect(replies.dou).toMatch(/壬戌|日柱|当てはめ/);
 
     expect(replies.michi).toMatch(/ほほほ|メンター|気質/);
     expect(replies.michi).toMatch(/（.+）/);
-    expect(replies.michi).toMatch(/そうじゃな|無理に急ぐことはないぞ|引っかか/);
+    expect(replies.michi).toMatch(/そうじゃな|当てはめ/);
 
     expect(replies.you).toMatch(/陽だよ|やっほー|愚者/);
     expect(replies.you).toMatch(/（.+）/);
-    expect(replies.you).toMatch(/正位置|逆位置|人間関係|連絡/);
+    expect(replies.you).toMatch(/正位置|めくった/);
 
     expect(replies.tesou).toMatch(/手｜手相見|AI の占い師/);
     expect(replies.tesou).toMatch(/（.+）/);
@@ -48,11 +49,33 @@ describe("館のフォールバック応答", () => {
     expect(set.size).toBe(5);
   });
 
+  it("5往復目フォールバックは鑑定の区切りを明示する", () => {
+    for (const id of HALL_SPECIALIST_IDS) {
+      const reply = buildHallFallbackReply({
+        specialistId: id,
+        topic: "人間関係",
+        bloodType: "A",
+        dayPillarLabel: "壬戌",
+        turn: 5,
+        entry: {
+          birthTime: null,
+          tarotCardNumber: 0,
+          tarotCardName: "愚者",
+          tarotIsReversed: true,
+          lightChoices: {},
+          palmFeatures: { life: "clear", head: "curve", heart: "up" },
+        },
+      });
+      expect(reply).toMatch(/区切り|鑑定終了|今夜/);
+    }
+  });
+
   it("手相フォールバックは 5 往復で特徴を織り込む", () => {
     const entry = {
       birthTime: null,
       tarotCardNumber: null,
       tarotCardName: null,
+      tarotIsReversed: null,
       lightChoices: {},
       palmFeatures: { life: "soft", head: "long", heart: "fine" },
     };

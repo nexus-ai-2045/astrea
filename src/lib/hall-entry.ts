@@ -77,13 +77,17 @@ export const HALL_LIGHT_TEMPERAMENT_QUESTIONS: readonly HallLightQuestion[] = [
 export const HALL_ENTRY_TAROT_OPTIONS: readonly TarotCard[] = [
   MAJOR_ARCANA[0],
   MAJOR_ARCANA[1],
+  MAJOR_ARCANA[6],
   MAJOR_ARCANA[17],
+  MAJOR_ARCANA[19],
 ];
 
 export type HallEntryExtras = {
   birthTime: string | null;
   tarotCardNumber: number | null;
   tarotCardName: string | null;
+  /** めくった札の正逆。未選択・非タロットは null */
+  tarotIsReversed: boolean | null;
   lightChoices: Record<string, string>;
   palmFeatures: HallPalmFeatures;
 };
@@ -155,6 +159,7 @@ export function parseHallEntryPayload(
     birthTime: null,
     tarotCardNumber: null,
     tarotCardName: null,
+    tarotIsReversed: null,
     lightChoices: {},
     palmFeatures: {},
   };
@@ -237,6 +242,9 @@ export function parseHallEntryPayload(
       if (!card) {
         return { ok: false, error: "tarotCardNumber must be one of the entry cards" };
       }
+      if (typeof payload.tarotIsReversed !== "boolean") {
+        return { ok: false, error: "tarotIsReversed must be boolean" };
+      }
       return {
         ok: true,
         value: {
@@ -249,6 +257,7 @@ export function parseHallEntryPayload(
             ...emptyExtras,
             tarotCardNumber: card.number,
             tarotCardName: card.name,
+            tarotIsReversed: payload.tarotIsReversed,
           },
         },
       };
@@ -285,6 +294,7 @@ export function parseEntryJson(raw: string | null | undefined): HallEntryExtras 
     birthTime: null,
     tarotCardNumber: null,
     tarotCardName: null,
+    tarotIsReversed: null,
     lightChoices: {},
     palmFeatures: {},
   };
@@ -299,6 +309,10 @@ export function parseEntryJson(raw: string | null | undefined): HallEntryExtras 
         : null;
     const tarotCardName =
       typeof parsed.tarotCardName === "string" ? parsed.tarotCardName : null;
+    const tarotIsReversed =
+      typeof parsed.tarotIsReversed === "boolean"
+        ? parsed.tarotIsReversed
+        : null;
     const lightChoices: Record<string, string> = {};
     if (
       typeof parsed.lightChoices === "object" &&
@@ -324,6 +338,7 @@ export function parseEntryJson(raw: string | null | undefined): HallEntryExtras 
       birthTime,
       tarotCardNumber,
       tarotCardName,
+      tarotIsReversed,
       lightChoices,
       palmFeatures,
     };

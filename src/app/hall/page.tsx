@@ -18,6 +18,7 @@ import HallDebugPanel, {
   type HallDebugSnapshot,
 } from "@/components/hall/HallDebugPanel";
 import HallFeedbackButton from "@/components/hall/HallFeedbackButton";
+import HallTarotPick from "@/components/hall/HallTarotPick";
 import SpecialistSelect from "@/components/hall/SpecialistSelect";
 import {
   DEFAULT_HALL_APPEARANCE,
@@ -31,7 +32,6 @@ import {
   HALL_LIGHT_TEMPERAMENT_QUESTIONS,
   HALL_PALM_FEATURE_QUESTIONS,
 } from "@/lib/hall-entry";
-import { isDialogueArcComplete } from "@/lib/hall-dialogue";
 import {
   DEFAULT_HALL_MOTION_SETTINGS,
   type HallMotionSettings,
@@ -45,7 +45,8 @@ import {
   type HallBgSource,
   type HallRosterMode,
 } from "@/lib/hall-prototype";
-import { HALL_TARGET_TURNS, type HallPublicSession } from "@/lib/hall-session";
+import type { HallPublicSession } from "@/lib/hall-session";
+import { hallReadingCompleteCopy } from "@/lib/hall-session-complete";
 import {
   hallGreetingLine,
   isHallSpecialistId,
@@ -65,6 +66,7 @@ type EntryForm = {
   topic: string;
   lightChoices: Record<string, string>;
   tarotCardNumber: number | null;
+  tarotIsReversed: boolean | null;
   palmFeatures: HallPalmFeatures;
 };
 
@@ -75,6 +77,7 @@ const INITIAL_FORM: EntryForm = {
   topic: "",
   lightChoices: {},
   tarotCardNumber: null,
+  tarotIsReversed: null,
   palmFeatures: {},
 };
 
@@ -118,6 +121,9 @@ function HallPageInner() {
   const lastSpokenRef = useRef<string | null>(null);
   const ttsRef = useRef(getDefaultTtsProvider());
   const micSessionRef = useRef<ReturnType<typeof createSpeechInputSession>>(null);
+  const chatScrollRef = useRef<HTMLDivElement | null>(null);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const micDraftRef = useRef("");
 
   const visibleSpecialists = useMemo(
     () => listHallSpecialistsForRoster(rosterMode),
@@ -149,6 +155,8 @@ function HallPageInner() {
     setMicSupported(isSpeechInputSupported());
     return () => {
       ttsRef.current.stop();
+      micSessionRef.current?.stop();
+      micSessionRef.current = null;
     };
   }, []);
 
@@ -160,12 +168,17 @@ function HallPageInner() {
   );
 
   const turnCount = session?.turnCountBySpecialist[activeSpecialist] ?? 0;
-  const arcComplete = isDialogueArcComplete(turnCount);
+  const readingComplete = hallReadingCompleteCopy(turnCount);
   const bgScene = session ? "booth" : "entry";
-  const shellClass = hallShellClassName(
-    appearance,
-    hallShellBgClassName(bgSource, bgScene, appearance.bgTone),
-  );
+  const shellClass = [
+    hallShellClassName(
+      appearance,
+      hallShellBgClassName(bgSource, bgScene, appearance.bgTone),
+    ),
+    session ? "hall-shell--session" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   const buildEntryPayload = useCallback(
     (
@@ -198,6 +211,7 @@ function HallPageInner() {
           return {
             ...base,
             tarotCardNumber: nextForm.tarotCardNumber,
+            tarotIsReversed: nextForm.tarotIsReversed,
           };
         case "tesou":
           return {
@@ -242,7 +256,7 @@ function HallPageInner() {
   };
 
   const sendChat = async () => {
-    if (!session || !input.trim() || busy) return;
+    if (!session || !input.trim() || busy || readingComplete) return;
     setBusy(true);
     setError(null);
     try {
@@ -340,21 +354,24 @@ function HallPageInner() {
   };
 
   const toggleMic = () => {
-    if (!micSupported) return;
+    if (!micSupported || readingComplete) return;
     if (listening) {
       micSessionRef.current?.stop();
       micSessionRef.current = null;
       setListening(false);
       return;
     }
+    micDraftRef.current = input;
     const sessionMic = createSpeechInputSession({
       onResult: ({ transcript, isFinal }) => {
         if (!transcript) return;
-        setInput((prev) => {
-          if (!isFinal) return transcript;
-          const base = prev.trim();
-          return base ? `${base} ${transcript}` : transcript;
-        });
+        const draft = micDraftRef.current.trim();
+        if (!isFinal) {
+          setInput(draft ? `${draft} ${transcript}` : transcript);
+          return;
+        }
+        setInput(draft ? `${draft} ${transcript}` : transcript);
+        micDraftRef.current = draft ? `${draft} ${transcript}` : transcript;
       },
       onEnd: () => {
         micSessionRef.current = null;
@@ -371,28 +388,52 @@ function HallPageInner() {
     sessionMic.start();
   };
 
+  useEffect(() => {
+    if (!session) return;
+    const end = chatEndRef.current;
+    const box = chatScrollRef.current;
+    if (end) {
+      end.scrollIntoView({ behavior: "smooth", block: "end" });
+    } else if (box) {
+      box.scrollTop = box.scrollHeight;
+    }
+  }, [session, visibleMessages.length, busy, latestAssistantText]);
+
   const rosterCopy =
     rosterMode === "five"
       ? "星読み・命式・気質・タロット・手相。5 人の AI 占い師が、静かな部屋で話を聴きます。選んだ 1 人と、じっくり 5 往復。"
       : "星読み・命式・気質・タロット。4 人の AI 占い師が、静かな部屋で話を聴きます。選んだ 1 人と、じっくり 5 往復。";
 
+  const summaryHref = session
+    ? `/hall/summary?id=${session.id}${debugEnabled ? "&debug=1" : ""}`
+    : "/hall/summary";
+
   return (
-    <main className={shellClass}>
+    <main className={`${shellClass} relative`}>
       <div
-        className={`${hallBrightnessClassName(appearance)} mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6`}
+        className={`${hallBrightnessClassName(appearance)} ${
+          session
+            ? "hall-session-layout relative mx-auto w-full max-w-5xl px-3 pb-[env(safe-area-inset-bottom)] pt-3 sm:px-5"
+            : "mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6"
+        }`}
       >
-        <header className="hall-soft-rise space-y-2">
-          <p className="text-xs tracking-[0.2em] text-[#cbb89a]">ASTREA HALL</p>
-          <h1 className="text-3xl font-medium tracking-wide text-[#f7edd8] sm:text-4xl">
-            占いの館
-          </h1>
-          <p className="max-w-2xl text-sm leading-relaxed text-[#d7c6aa]">
-            {rosterCopy}
-          </p>
-          <Link href="/" className="inline-block text-xs text-[#b9a78a] underline">
-            既存のアストレア鑑定へ
-          </Link>
-        </header>
+        {!session ? (
+          <header className="hall-soft-rise space-y-2">
+            <p className="text-xs tracking-[0.2em] text-[#cbb89a]">ASTREA HALL</p>
+            <h1 className="text-3xl font-medium tracking-wide text-[#f7edd8] sm:text-4xl">
+              占いの館
+            </h1>
+            <p className="max-w-2xl text-sm leading-relaxed text-[#d7c6aa]">
+              {rosterCopy}
+            </p>
+            <Link
+              href="/"
+              className="inline-block text-xs text-[#b9a78a] underline"
+            >
+              既存のアストレア鑑定へ
+            </Link>
+          </header>
+        ) : null}
 
         {!session ? (
           <form
@@ -510,35 +551,26 @@ function HallPageInner() {
             {activeSpecialist === "you" ? (
               <fieldset className="space-y-3">
                 <legend className="text-sm text-[#f3e6d0]">
-                  直感でカードを 1 枚選ぶ
+                  裏向きのカードを 1 枚めくる
                 </legend>
-                <div className="grid grid-cols-3 gap-2">
-                  {HALL_ENTRY_TAROT_OPTIONS.map((card) => {
-                    const selected = form.tarotCardNumber === card.number;
-                    return (
-                      <button
-                        key={card.number}
-                        type="button"
-                        onClick={() =>
-                          setForm((f) => ({
-                            ...f,
-                            tarotCardNumber: card.number,
-                          }))
+                <HallTarotPick
+                  value={
+                    form.tarotCardNumber != null &&
+                    typeof form.tarotIsReversed === "boolean"
+                      ? {
+                          tarotCardNumber: form.tarotCardNumber,
+                          tarotIsReversed: form.tarotIsReversed,
                         }
-                        className={`border px-2 py-3 text-left ${
-                          selected
-                            ? "border-[#e8c48c] bg-[#e8c48c]/15"
-                            : "border-[#6f5b45]/80"
-                        }`}
-                      >
-                        <div className="text-sm text-[#f3e6d0]">{card.name}</div>
-                        <div className="mt-1 text-[11px] text-[#b9a78a]">
-                          {card.keywords.slice(0, 2).join("・")}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                      : null
+                  }
+                  onChange={(next) =>
+                    setForm((f) => ({
+                      ...f,
+                      tarotCardNumber: next.tarotCardNumber,
+                      tarotIsReversed: next.tarotIsReversed,
+                    }))
+                  }
+                />
               </fieldset>
             ) : null}
 
@@ -619,24 +651,33 @@ function HallPageInner() {
 
             <button
               type="submit"
-              disabled={busy}
-              className="bg-[#e8c48c] px-4 py-2 text-sm text-[#1b1410] disabled:opacity-60"
+              disabled={
+                busy ||
+                (activeSpecialist === "you" &&
+                  (form.tarotCardNumber == null ||
+                    typeof form.tarotIsReversed !== "boolean"))
+              }
+              className="hall-btn bg-[#e8c48c] px-4 py-2 text-sm text-[#1b1410]"
             >
               {busy ? "準備しています…" : "館に入る"}
             </button>
           </form>
         ) : (
-          <div className="hall-adv-stage space-y-4">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h2 className="text-base text-[#f3e6d0]">{specialist.name}</h2>
-                <p className="text-xs text-[#e8c48c]">{specialist.craft}</p>
-                <p className="text-xs text-[#b9a78a]">テーマ: {session.topic}</p>
+          <div className="hall-adv-stage hall-session-stage min-h-0 flex-1">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 pb-2">
+              <div className="min-w-0">
+                <h2 className="truncate text-sm text-[#f3e6d0] sm:text-base">
+                  {specialist.name}
+                </h2>
+                <p className="truncate text-[11px] text-[#e8c48c]">
+                  {specialist.craft} ／ テーマ: {session.topic}
+                </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <div className="flex flex-wrap items-center gap-2">
+                <DialoguePace turnCount={turnCount} />
                 <button
                   type="button"
-                  className={`border px-2 py-1 ${
+                  className={`hall-btn border px-3 text-[11px] ${
                     ttsEnabled
                       ? "border-[#e8c48c] bg-[#e8c48c]/15 text-[#f7edd8]"
                       : "border-[#6f5b45] text-[#cbb89a]"
@@ -650,46 +691,43 @@ function HallPageInner() {
                     }
                   }}
                   disabled={!ttsSupported}
-                  title={
-                    ttsSupported
-                      ? "セリフ読み上げの自動再生"
-                      : "このブラウザは読み上げ未対応"
-                  }
                 >
-                  音声読み上げ {ttsEnabled ? "ON" : "OFF"}
+                  音声 {ttsEnabled ? "ON" : "OFF"}
                 </button>
                 <button
                   type="button"
-                  className="border border-[#6f5b45] px-2 py-1 text-[#cbb89a]"
+                  className="hall-btn border border-[#6f5b45] px-3 text-[11px] text-[#cbb89a]"
                   onClick={isSpeaking ? stopSpeaking : replayLatestLine}
                   disabled={!ttsSupported}
                 >
-                  {isSpeaking ? "停止" : "今のセリフを再生"}
+                  {isSpeaking ? "停止" : "再生"}
                 </button>
               </div>
             </div>
 
-            <div className="relative overflow-hidden border border-[#d8c4a4]/25">
-              <AvatarStage
-                mode={avatarMode}
-                name={specialist.name}
-                specialistId={activeSpecialist}
-                portraitSize={appearance.portraitSize}
-                portraitVisible={appearance.portraitVisible}
-                onModeChange={debugEnabled ? setAvatarMode : undefined}
-                isSpeaking={isSpeaking}
-                motionSettings={motionSettings}
-                immersive
-              />
+            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden border border-[#d8c4a4]/25">
+              <div className="min-h-0 flex-1">
+                <AvatarStage
+                  mode={avatarMode}
+                  name={specialist.name}
+                  specialistId={activeSpecialist}
+                  portraitSize={appearance.portraitSize}
+                  portraitVisible={appearance.portraitVisible}
+                  onModeChange={debugEnabled ? setAvatarMode : undefined}
+                  isSpeaking={isSpeaking}
+                  motionSettings={motionSettings}
+                  immersive
+                />
+              </div>
 
-              <section className="hall-adv-textbox relative z-10 px-4 py-4 sm:px-5">
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <p className="text-[11px] tracking-[0.16em] text-[#cbb89a]">
-                    AI 占い師 ／ {specialist.shortLabel}
-                  </p>
-                  <DialoguePace turnCount={turnCount} />
-                </div>
-                <div className="max-h-[34vh] space-y-3 overflow-y-auto pr-1 sm:max-h-[30vh]">
+              <section className="hall-adv-textbox hall-session-chat relative z-10 px-3 py-3 sm:px-4">
+                <p className="mb-2 text-[11px] tracking-[0.16em] text-[#cbb89a]">
+                  AI 占い師 ／ {specialist.shortLabel}
+                </p>
+                <div
+                  ref={chatScrollRef}
+                  className="hall-session-messages space-y-3 pr-1"
+                >
                   {visibleMessages.length === 0 ? (
                     <HallAdvMessage
                       role="assistant"
@@ -704,133 +742,168 @@ function HallPageInner() {
                       />
                     ))
                   )}
+                  {busy ? (
+                    <p className="text-xs text-[#cbb89a]">占い師が考えています…</p>
+                  ) : null}
+                  <div ref={chatEndRef} />
                 </div>
-                <div className="mt-3 flex gap-2 border-t border-[#d8c4a4]/15 pt-3">
-                  {micSupported ? (
+
+                {readingComplete ? (
+                  <div className="mt-3 space-y-2 border-t border-[#e8c48c]/30 pt-3">
+                    <p className="text-sm font-medium tracking-wide text-[#f7edd8]">
+                      {readingComplete.title}
+                    </p>
+                    <p className="text-xs leading-relaxed text-[#d7c6aa]">
+                      {readingComplete.body}
+                    </p>
+                    <Link
+                      href={summaryHref}
+                      className="hall-btn inline-flex items-center justify-center border border-[#e8c48c] bg-[#e8c48c] px-4 text-sm text-[#1b1410]"
+                    >
+                      {readingComplete.summaryCta}
+                    </Link>
+                    {debugEnabled ? (
+                      <button
+                        type="button"
+                        className="hall-btn ml-2 border border-[#6f5b45] px-3 text-[11px] text-[#cbb89a]"
+                        onClick={() =>
+                          setSession((prev) =>
+                            prev
+                              ? jumpHallSessionToTurn(prev, activeSpecialist, 1)
+                              : prev,
+                          )
+                        }
+                      >
+                        debug: 1往復へ戻す
+                      </button>
+                    ) : null}
+                  </div>
+                ) : (
+                  <div className="mt-3 flex gap-2 border-t border-[#d8c4a4]/15 pt-3">
+                    {micSupported ? (
+                      <button
+                        type="button"
+                        aria-label="音声入力"
+                        className={`hall-btn border px-3 text-sm ${
+                          listening
+                            ? "border-[#e8c48c] bg-[#e8c48c]/20 text-[#f7edd8]"
+                            : "border-[#6f5b45] text-[#cbb89a]"
+                        }`}
+                        onClick={toggleMic}
+                      >
+                        {listening ? "聴取中" : "マイク"}
+                      </button>
+                    ) : null}
+                    <textarea
+                      value={input}
+                      onChange={(e) => setInput(e.target.value)}
+                      rows={2}
+                      placeholder="いまの気持ちや相談を書く"
+                      className="min-h-[44px] flex-1 border border-[#6f5b45] bg-[#120e0c]/80 px-3 py-2 text-sm"
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                          e.preventDefault();
+                          void sendChat();
+                        }
+                      }}
+                    />
                     <button
                       type="button"
-                      aria-label="音声入力"
-                      className={`border px-3 text-sm ${
-                        listening
-                          ? "border-[#e8c48c] bg-[#e8c48c]/20 text-[#f7edd8]"
-                          : "border-[#6f5b45] text-[#cbb89a]"
-                      }`}
-                      onClick={toggleMic}
+                      disabled={busy || !input.trim()}
+                      onClick={() => void sendChat()}
+                      className="hall-btn bg-[#e8c48c] px-4 text-sm text-[#1b1410]"
                     >
-                      {listening ? "聴取中" : "マイク"}
+                      {busy ? "送信中…" : "送る"}
                     </button>
-                  ) : null}
-                  <textarea
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    rows={2}
-                    placeholder="いまの気持ちや相談を書く"
-                    className="flex-1 border border-[#6f5b45] bg-[#120e0c]/80 px-3 py-2 text-sm"
-                  />
-                  <button
-                    type="button"
-                    disabled={busy || !input.trim()}
-                    onClick={sendChat}
-                    className="bg-[#e8c48c] px-4 text-sm text-[#1b1410] disabled:opacity-60"
-                  >
-                    送る
-                  </button>
-                </div>
+                  </div>
+                )}
               </section>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              {arcComplete ? (
-                <Link
-                  href={`/hall/summary?id=${session.id}${debugEnabled ? "&debug=1" : ""}`}
-                  className="hall-soft-rise border border-[#e8c48c] bg-[#e8c48c]/15 px-3 py-2 text-sm text-[#f7edd8]"
-                >
-                  5往復が区切りです。今日のまとめへ
-                </Link>
-              ) : (
-                <Link
-                  href={`/hall/summary?id=${session.id}${debugEnabled ? "&debug=1" : ""}`}
-                  className="border border-[#e8c48c]/40 px-3 py-2 text-sm text-[#f3e6d0]"
-                >
-                  今日のまとめを見る
-                </Link>
-              )}
-              {turnCount > HALL_TARGET_TURNS ? (
-                <p className="text-xs leading-relaxed text-[#b9a78a]">
-                  目安の 5 往復を超えています。続きも話せますが、まとめへ進むと今日の話が束ねられます。
-                </p>
-              ) : null}
             </div>
           </div>
         )}
 
-        {error ? <p className="text-sm text-[#e7b0a0]">{error}</p> : null}
+        {error ? (
+          <p className="shrink-0 text-sm text-[#e7b0a0]">{error}</p>
+        ) : null}
 
-        <HallDebugPanel
-          enabled={debugEnabled}
-          session={session}
-          activeSpecialist={activeSpecialist}
-          specialists={visibleSpecialists}
-          avatarMode={avatarMode}
-          appearance={appearance}
-          bgSource={bgSource}
-          rosterMode={rosterMode}
-          currentTurn={turnCount}
-          overrideSystemPrompt={overrideSystemPrompt}
-          debugSnapshot={debugSnapshot}
-          motionSettings={motionSettings}
-          ttsEnabled={ttsEnabled}
-          isSpeaking={isSpeaking}
-          onSpecialistChange={setActiveSpecialist}
-          onAvatarModeChange={setAvatarMode}
-          onAppearanceChange={setAppearance}
-          onBgSourceChange={setBgSource}
-          onRosterModeChange={setRosterMode}
-          onMotionSettingsChange={setMotionSettings}
-          onTtsEnabledChange={setTtsEnabled}
-          onJumpTurn={(turns) => {
-            setSession((prev) =>
-              prev
-                ? jumpHallSessionToTurn(prev, activeSpecialist, turns)
-                : prev,
-            );
-          }}
-          onOverrideSystemPromptChange={setOverrideSystemPrompt}
-          onApplyPreset={(preset) => {
-            const nextForm: EntryForm = {
-              ...INITIAL_FORM,
-              birthDate: preset.birthDate,
-              bloodType: preset.bloodType,
-              topic: preset.topic,
-              lightChoices: {
-                pace: "c",
-                order: "c",
-                feel: "c",
-              },
-              tarotCardNumber: HALL_ENTRY_TAROT_OPTIONS[0]?.number ?? 0,
-              palmFeatures: {
-                life: "clear",
-                head: "curve",
-                heart: "up",
-              },
-            };
-            setForm(nextForm);
-            void createSession(buildEntryPayload(activeSpecialist, nextForm));
-          }}
-          onBigFiveSliderChange={(trait, value) => {
-            setSession((prev) =>
-              prev
-                ? { ...prev, bigFive: { ...prev.bigFive, [trait]: value } }
-                : prev,
-            );
-          }}
-        />
+        {debugEnabled ? (
+          <div
+            className={
+              session
+                ? "pointer-events-auto absolute inset-x-0 bottom-0 z-30 max-h-[38vh] overflow-y-auto bg-[#120e0c]/95 px-3 pb-3"
+                : "mt-6"
+            }
+          >
+            <HallDebugPanel
+              enabled={debugEnabled}
+              session={session}
+              activeSpecialist={activeSpecialist}
+              specialists={visibleSpecialists}
+              avatarMode={avatarMode}
+              appearance={appearance}
+              bgSource={bgSource}
+              rosterMode={rosterMode}
+              currentTurn={turnCount}
+              overrideSystemPrompt={overrideSystemPrompt}
+              debugSnapshot={debugSnapshot}
+              motionSettings={motionSettings}
+              ttsEnabled={ttsEnabled}
+              isSpeaking={isSpeaking}
+              onSpecialistChange={setActiveSpecialist}
+              onAvatarModeChange={setAvatarMode}
+              onAppearanceChange={setAppearance}
+              onBgSourceChange={setBgSource}
+              onRosterModeChange={setRosterMode}
+              onMotionSettingsChange={setMotionSettings}
+              onTtsEnabledChange={setTtsEnabled}
+              onJumpTurn={(turns) => {
+                setSession((prev) =>
+                  prev
+                    ? jumpHallSessionToTurn(prev, activeSpecialist, turns)
+                    : prev,
+                );
+              }}
+              onOverrideSystemPromptChange={setOverrideSystemPrompt}
+              onApplyPreset={(preset) => {
+                const nextForm: EntryForm = {
+                  ...INITIAL_FORM,
+                  birthDate: preset.birthDate,
+                  bloodType: preset.bloodType,
+                  topic: preset.topic,
+                  lightChoices: {
+                    pace: "c",
+                    order: "c",
+                    feel: "c",
+                  },
+                  tarotCardNumber: HALL_ENTRY_TAROT_OPTIONS[0]?.number ?? 0,
+                  tarotIsReversed: false,
+                  palmFeatures: {
+                    life: "clear",
+                    head: "curve",
+                    heart: "up",
+                  },
+                };
+                setForm(nextForm);
+                void createSession(buildEntryPayload(activeSpecialist, nextForm));
+              }}
+              onBigFiveSliderChange={(trait, value) => {
+                setSession((prev) =>
+                  prev
+                    ? { ...prev, bigFive: { ...prev.bigFive, [trait]: value } }
+                    : prev,
+                );
+              }}
+            />
+          </div>
+        ) : null}
       </div>
-      <HallFeedbackButton
-        specialistLabel={specialist.shortLabel}
-        turnCount={turnCount}
-        pagePath="/hall"
-      />
+      {!session ? (
+        <HallFeedbackButton
+          specialistLabel={specialist.shortLabel}
+          turnCount={turnCount}
+          pagePath="/hall"
+        />
+      ) : null}
     </main>
   );
 }

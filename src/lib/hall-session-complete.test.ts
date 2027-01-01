@@ -1,0 +1,20 @@
+import { describe, expect, it } from "vitest";
+import {
+  hallReadingCompleteCopy,
+  isHallReadingComplete,
+} from "./hall-session-complete";
+
+describe("館の鑑定終了", () => {
+  it("5 往復未満は未完了", () => {
+    expect(isHallReadingComplete(0)).toBe(false);
+    expect(isHallReadingComplete(4)).toBe(false);
+    expect(hallReadingCompleteCopy(4)).toBeNull();
+  });
+
+  it("5 往復目で鑑定終了コピーを返す", () => {
+    expect(isHallReadingComplete(5)).toBe(true);
+    const copy = hallReadingCompleteCopy(5);
+    expect(copy?.title).toBe("鑑定終了");
+    expect(copy?.summaryCta).toMatch(/まとめ/);
+  });
+});

@@ -32,17 +32,11 @@ export default function HallAdvMessage({ content, role }: HallAdvMessageProps) {
     <div className="hall-adv-line mr-auto max-w-[94%] space-y-1.5">
       {segments.map((segment, index) =>
         segment.kind === "narration" ? (
-          <p
-            key={`n-${index}`}
-            className="hall-adv-narration text-[0.78rem] italic leading-relaxed text-[#9f8d74]/90 sm:text-[0.82rem]"
-          >
+          <p key={`n-${index}`} className="hall-adv-narration">
             {segment.text}
           </p>
         ) : (
-          <p
-            key={`d-${index}`}
-            className="hall-adv-dialogue text-[0.95rem] leading-relaxed text-[#f8f1e4] sm:text-base"
-          >
+          <p key={`d-${index}`} className="hall-adv-dialogue">
             {segment.text}
           </p>
         ),

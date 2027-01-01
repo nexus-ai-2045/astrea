@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   extractSpokenDialogue,
+  HallApiTtsProvider,
   WebSpeechTtsProvider,
   getDefaultTtsProvider,
 } from "./tts";
@@ -20,6 +21,14 @@ describe("extractSpokenDialogue", () => {
     ).toBe("いまの気持ちを聞かせて。");
   });
 
+  it("心情・情景のト書きは読み上げから完全除外", () => {
+    expect(
+      extractSpokenDialogue(
+        "（胸の奥がざわつくのを隠すように微笑む）*遠くの鐘が小さく鳴る* 大丈夫、一緒に見よう。",
+      ),
+    ).toBe("大丈夫、一緒に見よう。");
+  });
+
   it("装飾記号を読み上げから除く", () => {
     expect(extractSpokenDialogue("「大丈夫」だよ〜 *smile*")).toBe(
       "大丈夫 だよ〜",
@@ -31,18 +40,16 @@ describe("extractSpokenDialogue", () => {
   });
 });
 
-describe("WebSpeechTtsProvider", () => {
-  it("node 環境では未対応として報告する", () => {
+describe("TTS providers", () => {
+  it("WebSpeech は node で未対応", () => {
     const provider = new WebSpeechTtsProvider();
     expect(provider.id).toBe("web-speech");
     expect(provider.isSupported()).toBe(false);
-    expect(provider.isSpeaking()).toBe(false);
   });
 
-  it("既定プロバイダは差し替え可能な TtsProvider", () => {
+  it("既定は Hall API 優先プロバイダ", () => {
     const provider = getDefaultTtsProvider();
-    expect(provider.id).toBe("web-speech");
-    expect(typeof provider.speak).toBe("function");
-    expect(typeof provider.stop).toBe("function");
+    expect(provider.id).toBe("hall-api");
+    expect(provider).toBeInstanceOf(HallApiTtsProvider);
   });
 });

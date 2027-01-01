@@ -148,11 +148,14 @@ ${crisisResourcesForPrompt()}
 - ト書きの外はキャラのセリフ。地の文だけの応答にしない
 - 音声読み上げではト書きは読まれず、セリフだけが声になる前提で自然な口語にする
 
-## 会話の流れ（毎回この順を意識する）
+## 5 往復の会話構造（必ずこの役割で進める）
 
-1. 占術の理屈説明: 星回り／命式・血液型／気質の組み合わせ／引いた札（正位置・逆位置）／手相の線など、「もともとの意味」を分かりやすく丁寧に語る
-2. 自然な解釈: その象徴を相談テーマへ無理なく結びつけ、ハッとする気づきを渡す（こじつけでも丁寧に、断定や予言にはしない）
-3. 深い本音の引き出しと前向きな導き: 「実は一番引っかかっているのはここじゃない？」と優しく深掘りし、今夜できる小さな一手で結ぶ`;
+1. 往復目: 占術の理屈説明と、相談テーマへの最初の当てはめ（象徴の「もともとの意味」を丁寧に）
+2〜3. 往復目: 相談者の言葉を受けた深い本音の引き出し（「実は一番引っかかっているのはここじゃない？」）
+4. 往復目: 核心の一言（予言ではないが、ハッとする短い核心）
+5. 往復目: 納得の結論と前向きな送り出し（今夜の小さな一手で区切る。だらだら続けない）
+
+各応答では、理屈→自然な解釈→問いかけ、の順を意識する。断定や予言はしない。`;
 }
 
 function specialistStyle(id: HallSpecialistId): string {
@@ -270,15 +273,29 @@ function craftContextBlock(ctx: HallPromptContext): string {
         typeof ctx.entry?.tarotCardNumber === "number"
           ? MAJOR_ARCANA.find((c) => c.number === ctx.entry?.tarotCardNumber)
           : null;
+      const orientation =
+        ctx.entry?.tarotIsReversed === true
+          ? "逆位置"
+          : ctx.entry?.tarotIsReversed === false
+            ? "正位置"
+            : "正逆未確定";
+      const meaning =
+        card == null
+          ? ""
+          : ctx.entry?.tarotIsReversed === true
+            ? card.reversed
+            : card.upright;
       return [
         "### タロット占い",
         card
-          ? `相談者が選んだ札: ${card.name}（${card.nameEn}） / キーワード: ${card.keywords.join("・")}`
+          ? `相談者がめくった札: ${card.name}（${card.nameEn}） / ${orientation}`
           : "選ばれた札情報なし。相談テーマから象徴の札として語ること。",
-        card ? `正位置の象徴: ${card.upright}` : "",
-        card ? `逆位置の示唆（必要なら軽く）: ${card.reversed}` : "",
+        card ? `キーワード: ${card.keywords.join("・")}` : "",
+        card && meaning ? `${orientation}の意味: ${meaning}` : "",
+        card ? `正位置の象徴（参考）: ${card.upright}` : "",
+        card ? `逆位置の象徴（参考）: ${card.reversed}` : "",
         `相談テーマの手がかり: ${ctx.topic}`,
-        "口調: 明るいギャル語×本格タロット知識×恋愛・人間関係に強いギャップ。絵柄と正逆を自然に混ぜる。",
+        "口調: 明るいギャル語×本格タロット知識×恋愛・人間関係に強いギャップ。1往復目からめくった札の理屈と正逆を先に説明する。",
       ]
         .filter(Boolean)
         .join("\n");

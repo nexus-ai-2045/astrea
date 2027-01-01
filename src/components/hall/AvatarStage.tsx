@@ -68,7 +68,7 @@ export default function AvatarStage({
     ? HALL_PORTRAIT_FALLBACK
     : getHallPortraitSrc(specialistId);
   const frameClass = immersive
-    ? "relative mx-auto h-[min(68vh,560px)] w-full max-w-[440px] sm:max-w-[520px]"
+    ? "relative mx-auto h-full w-full max-w-[480px]"
     : hallPortraitFrameClassName(portraitSize);
   const motionOn = motionSettings.enabled && !reduceMotion;
   const motionClass = hallMotionClassName(
@@ -96,7 +96,7 @@ export default function AvatarStage({
       ref={stageRef}
       aria-label={`${name}のアバター`}
       className={`hall-avatar-stage relative overflow-hidden border border-[#d8c4a4]/40 bg-gradient-to-b from-[#2a221c] to-[#15110f] ${
-        immersive ? "min-h-[52vh] sm:min-h-[62vh]" : ""
+        immersive ? "h-full min-h-0 flex-1" : ""
       } ${motionClass}`}
       onPointerMove={onPointerMove}
       onPointerLeave={onPointerLeave}

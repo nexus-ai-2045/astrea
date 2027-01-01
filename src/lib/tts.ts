@@ -1,5 +1,5 @@
-// 差し替え可能な TTS 抽象。MVP は Web Speech API。
-// 将来 Gemini TTS / Irodori-TTS / ElevenLabs へ同じインターフェースで差し替える。
+// 差し替え可能な TTS 抽象。
+// 優先: POST /api/hall/tts（LOCAL_TTS_URL / Gemini）→ 未設定時のみ Web Speech。
 
 import { parseHallScript } from "./hall-script-parser";
 
@@ -48,16 +48,15 @@ function getSpeechSynthesis(): SpeechSynthesisLike | null {
   return synth ?? null;
 }
 
-/**
- * ブラウザ標準の speechSynthesis を使う MVP 実装。
- * サーバ側では isSupported() === false。
- */
 export class WebSpeechTtsProvider implements TtsProvider {
   readonly id = "web-speech";
   readonly label = "Web Speech API";
 
   isSupported(): boolean {
-    return getSpeechSynthesis() != null && typeof SpeechSynthesisUtterance !== "undefined";
+    return (
+      getSpeechSynthesis() != null &&
+      typeof SpeechSynthesisUtterance !== "undefined"
+    );
   }
 
   speak(text: string, options: TtsSpeakOptions = {}): Promise<void> {
@@ -104,12 +103,127 @@ export class WebSpeechTtsProvider implements TtsProvider {
   }
 }
 
+type HallTtsApiResponse = {
+  spokenText?: string;
+  provider?: string;
+  fallback?: string;
+  audioBase64?: string;
+  mimeType?: string;
+};
+
+/**
+ * `/api/hall/tts` を優先し、fallback / 失敗時のみ Web Speech へ静かに落ちる。
+ */
+export class HallApiTtsProvider implements TtsProvider {
+  readonly id = "hall-api";
+  readonly label = "Hall TTS API";
+
+  private readonly webSpeech = new WebSpeechTtsProvider();
+  private audioEl: HTMLAudioElement | null = null;
+  private speaking = false;
+
+  isSupported(): boolean {
+    return typeof window !== "undefined";
+  }
+
+  async speak(text: string, options: TtsSpeakOptions = {}): Promise<void> {
+    const spoken = extractSpokenDialogue(text);
+    if (!spoken) {
+      options.onEnd?.();
+      return;
+    }
+
+    this.stop();
+
+    try {
+      const res = await fetch("/api/hall/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as HallTtsApiResponse;
+        if (data.audioBase64 && data.mimeType) {
+          await this.playBase64Audio(data.audioBase64, data.mimeType, options);
+          return;
+        }
+        // fallback: web-speech または音声なしレスポンス
+      }
+    } catch {
+      // ネットワーク失敗時も Web Speech へ
+    }
+
+    if (this.webSpeech.isSupported()) {
+      await this.webSpeech.speak(spoken, options);
+      return;
+    }
+
+    options.onEnd?.();
+  }
+
+  private playBase64Audio(
+    audioBase64: string,
+    mimeType: string,
+    options: TtsSpeakOptions,
+  ): Promise<void> {
+    return new Promise((resolve, reject) => {
+      try {
+        const el = new Audio(`data:${mimeType};base64,${audioBase64}`);
+        this.audioEl = el;
+        this.speaking = true;
+        options.onStart?.();
+        el.onended = () => {
+          this.speaking = false;
+          this.audioEl = null;
+          options.onEnd?.();
+          resolve();
+        };
+        el.onerror = () => {
+          this.speaking = false;
+          this.audioEl = null;
+          const err = new Error("hall tts audio playback error");
+          options.onError?.(err);
+          reject(err);
+        };
+        void el.play().catch((err: unknown) => {
+          this.speaking = false;
+          this.audioEl = null;
+          const error =
+            err instanceof Error ? err : new Error("hall tts play failed");
+          options.onError?.(error);
+          reject(error);
+        });
+      } catch (err) {
+        this.speaking = false;
+        const error =
+          err instanceof Error ? err : new Error("hall tts audio setup failed");
+        options.onError?.(error);
+        reject(error);
+      }
+    });
+  }
+
+  stop(): void {
+    if (this.audioEl) {
+      this.audioEl.pause();
+      this.audioEl.src = "";
+      this.audioEl = null;
+    }
+    this.speaking = false;
+    this.webSpeech.stop();
+  }
+
+  isSpeaking(): boolean {
+    return this.speaking || this.webSpeech.isSpeaking();
+  }
+}
+
 let defaultProvider: TtsProvider | null = null;
 
-/** 既定プロバイダ（差し替え可能） */
+/** 既定プロバイダ（差し替え可能）: API 優先 */
 export function getDefaultTtsProvider(): TtsProvider {
   if (!defaultProvider) {
-    defaultProvider = new WebSpeechTtsProvider();
+    defaultProvider = new HallApiTtsProvider();
   }
   return defaultProvider;
 }
