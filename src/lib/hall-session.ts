@@ -14,7 +14,7 @@ import {
 } from "./hall-specialists";
 import { calculateSaju, type SajuResult } from "./saju";
 
-export const HALL_TARGET_TURNS = 7;
+export const HALL_TARGET_TURNS = 5;
 
 export type BloodType = "A" | "B" | "O" | "AB" | "unknown";
 
