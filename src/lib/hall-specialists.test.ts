@@ -11,21 +11,21 @@ import {
 } from "./hall-specialists";
 
 describe("館の専門キャラ", () => {
-  it("3 人が定義されている", () => {
-    expect(HALL_SPECIALISTS).toHaveLength(3);
+  it("4 人（静・動・導・陽）が定義されている", () => {
+    expect(HALL_SPECIALISTS).toHaveLength(4);
     expect(HALL_SPECIALISTS.map((s) => s.id)).toEqual([
-      "cold_reading",
-      "saju",
-      "big_five",
+      "sei",
+      "dou",
+      "michi",
+      "you",
     ]);
   });
 
   it("id 判定と取得ができる", () => {
-    expect(isHallSpecialistId("saju")).toBe(true);
+    expect(isHallSpecialistId("dou")).toBe(true);
+    expect(isHallSpecialistId("saju")).toBe(false);
     expect(isHallSpecialistId("nope")).toBe(false);
-    expect(getHallSpecialist("cold_reading").shortLabel).toContain(
-      "コールドリーディング",
-    );
+    expect(getHallSpecialist("sei").shortLabel).toContain("アストレア");
   });
 
   it("全キャラの system prompt に安全層と窓口番号が入る", () => {
@@ -35,6 +35,7 @@ describe("館の専門キャラ", () => {
       const prompt = buildHallSystemPrompt({
         specialistId: s.id,
         topic: "人間関係",
+        birthDate: "1990-05-15",
         bloodType: "A",
         saju,
         bigFive,
@@ -43,36 +44,51 @@ describe("館の専門キャラ", () => {
       expect(prompt).toMatch(/占いの演出を止める/);
       expect(prompt).toMatch(/有料の鑑定やサービスへ誘導しない/);
       expect(prompt).toMatch(/霊能力/);
+      expect(prompt).toMatch(/罵倒/);
       for (const r of CRISIS_RESOURCES) {
         expect(prompt).toContain(`${r.name}: ${r.contact}`);
       }
     }
   });
 
-  it("四柱担当には日柱が、ビッグファイブ担当には因子が入る", () => {
+  it("静には太陽星座が、動には日柱が、導には因子が入る", () => {
     const saju = calculateSaju("1990-05-15");
     const bigFive = scoreBigFive(neutralBigFiveAnswers());
-    const sajuPrompt = buildHallSystemPrompt({
-      specialistId: "saju",
-      topic: "目標",
-      saju,
-      bigFive,
-    });
-    expect(sajuPrompt).toContain(saju.dayPillar.label);
 
-    const bfPrompt = buildHallSystemPrompt({
-      specialistId: "big_five",
+    const seiPrompt = buildHallSystemPrompt({
+      specialistId: "sei",
       topic: "目標",
+      birthDate: "1990-05-15",
       saju,
       bigFive,
     });
-    expect(bfPrompt).toContain("開放性:");
+    expect(seiPrompt).toContain("太陽星座:");
+    expect(seiPrompt).toContain("牡牛座");
+
+    const douPrompt = buildHallSystemPrompt({
+      specialistId: "dou",
+      topic: "目標",
+      birthDate: "1990-05-15",
+      saju,
+      bigFive,
+    });
+    expect(douPrompt).toContain(saju.dayPillar.label);
+
+    const michiPrompt = buildHallSystemPrompt({
+      specialistId: "michi",
+      topic: "目標",
+      birthDate: "1990-05-15",
+      saju,
+      bigFive,
+    });
+    expect(michiPrompt).toContain("開放性:");
   });
 
   it("overrideSystemPrompt があればそれを優先する", () => {
     const prompt = buildHallSystemPrompt({
-      specialistId: "cold_reading",
+      specialistId: "sei",
       topic: "健康",
+      birthDate: "2000-01-01",
       saju: calculateSaju("2000-01-01"),
       bigFive: scoreBigFive(neutralBigFiveAnswers()),
       overrideSystemPrompt: "DEBUG OVERRIDE ONLY",
@@ -84,6 +100,7 @@ describe("館の専門キャラ", () => {
     const prompt = buildHallSummarySystemPrompt();
     expect(prompt).toMatch(/核心の一言/);
     expect(prompt).toMatch(/AI の占い師/);
+    expect(prompt).toMatch(/静・動・導・陽/);
     expect(prompt).toContain(CRISIS_RESOURCES[0].contact);
   });
 });

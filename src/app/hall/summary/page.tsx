@@ -69,7 +69,7 @@ function HallSummaryInner() {
           <p className="text-xs tracking-[0.2em] text-[#cbb89a]">HALL SUMMARY</p>
           <h1 className="text-3xl font-medium text-[#f7edd8]">統合アドバイス</h1>
           <p className="text-sm text-[#d7c6aa]">
-            3人の見立てを束ね、寄り添い・核心の一言・現実的な次の一手へ。
+            静・動・導・陽の見立てを束ね、寄り添い・核心の一言・現実的な次の一手へ。
           </p>
           <Link
             href={`/hall${debugEnabled ? "?debug=1" : ""}`}
@@ -103,7 +103,7 @@ function HallSummaryInner() {
             </section>
 
             <section className="space-y-3">
-              <h2 className="text-lg text-[#f3e6d0]">3キャラの見立て</h2>
+              <h2 className="text-lg text-[#f3e6d0]">4キャラの見立て</h2>
               {HALL_SPECIALISTS.map((s) => (
                 <article
                   key={s.id}

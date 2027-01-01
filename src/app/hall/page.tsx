@@ -48,7 +48,7 @@ function HallPageInner() {
   const [form, setForm] = useState<EntryForm>(INITIAL_FORM);
   const [session, setSession] = useState<HallPublicSession | null>(null);
   const [activeSpecialist, setActiveSpecialist] =
-    useState<HallSpecialistId>("cold_reading");
+    useState<HallSpecialistId>("sei");
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -152,7 +152,8 @@ function HallPageInner() {
             占いの館
           </h1>
           <p className="max-w-2xl text-sm leading-relaxed text-[#d7c6aa]">
-            寄り添い、肯定し、ときどき核心の一言を。AI
+            静・動・導・陽の 4
+            人。寄り添い、肯定し、ときどき核心の一言を。AI
             の占い師が、静かな部屋で話を聞きます。
           </p>
           <Link href="/" className="inline-block text-xs text-[#b9a78a] underline">

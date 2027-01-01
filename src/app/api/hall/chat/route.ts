@@ -48,10 +48,10 @@ export async function POST(request: NextRequest) {
 
   let specialistId: HallSpecialistId = isHallSpecialistId(row.activeSpecialist)
     ? row.activeSpecialist
-    : "cold_reading";
+    : "sei";
   if (payload.specialistId !== undefined) {
     if (!isHallSpecialistId(payload.specialistId)) {
-      return badRequest("specialistId must be cold_reading|saju|big_five");
+      return badRequest("specialistId must be sei|dou|michi|you");
     }
     specialistId = payload.specialistId;
   }
@@ -67,6 +67,7 @@ export async function POST(request: NextRequest) {
   const systemPrompt = buildHallSystemPrompt({
     specialistId,
     topic: row.topic,
+    birthDate: row.birthDate,
     bloodType: row.bloodType,
     saju,
     bigFive,

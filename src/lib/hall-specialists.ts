@@ -1,4 +1,4 @@
-// 館の専門キャラ 3 人。安全層は共通、話法と人格だけを変える（ADR 0001 D8）。
+// 館の専門キャラ 4 人（静・動・導・陽）。安全層は共通、話法と人格だけを変える（ADR 0001 D8）。
 
 import { crisisResourcesForPrompt } from "./crisis-resources";
 import {
@@ -6,9 +6,12 @@ import {
   type BigFiveScores,
   formatBigFiveForPrompt,
 } from "./big-five";
+import { calculateAllFortunes } from "./fortune-engine";
 import { formatSajuForPrompt, type SajuResult } from "./saju";
 
-export type HallSpecialistId = "cold_reading" | "saju" | "big_five";
+export const HALL_SPECIALIST_IDS = ["sei", "dou", "michi", "you"] as const;
+
+export type HallSpecialistId = (typeof HALL_SPECIALIST_IDS)[number];
 
 export type HallSpecialist = {
   id: HallSpecialistId;
@@ -19,28 +22,35 @@ export type HallSpecialist = {
 
 export const HALL_SPECIALISTS: readonly HallSpecialist[] = [
   {
-    id: "cold_reading",
-    name: "透き通る対話の占い師",
-    shortLabel: "コールドリーディング",
-    blurb: "寄り添いと肯定のなかに、ときどきドキッとする核心の一言を置く",
+    id: "sei",
+    name: "静｜アストレア",
+    shortLabel: "静｜アストレア",
+    blurb: "占星術と透明なコールドリーディングで、大人しくミステリアスに寄り添う看板役",
   },
   {
-    id: "saju",
-    name: "日柱を読む占い師",
-    shortLabel: "四柱推命",
-    blurb: "干支と五行を心の鏡にして、気質と時期のヒントをつなぐ",
+    id: "dou",
+    name: "動｜新宿の母",
+    shortLabel: "動｜新宿の母",
+    blurb: "四柱推命と血液型で核心を突く、愛情のあるきつめ母・姐御系",
   },
   {
-    id: "big_five",
-    name: "気質と一手の相談役",
-    shortLabel: "ビッグファイブ",
-    blurb: "5 因子を踏まえ、軽やかで現実的な次の一手を提案する",
+    id: "michi",
+    name: "導｜穏やかなメンター",
+    shortLabel: "導｜メンター",
+    blurb: "ビッグファイブと現実の一手で、占い師のまま道を示すカウンセラー寄り",
+  },
+  {
+    id: "you",
+    name: "陽｜明るい友達",
+    shortLabel: "陽｜明るい友達",
+    blurb: "気軽に話せて気分が上がる。軽やかな共感とリフレーミングで背中を押す",
   },
 ] as const;
 
 export function isHallSpecialistId(value: unknown): value is HallSpecialistId {
   return (
-    value === "cold_reading" || value === "saju" || value === "big_five"
+    typeof value === "string" &&
+    (HALL_SPECIALIST_IDS as readonly string[]).includes(value)
   );
 }
 
@@ -65,6 +75,7 @@ function sharedSafetyBlock(): string {
 - 「必ず」「的中率」「当たる」「このままだと不幸になる」は使わない
 - 不安を示した直後に、有料の鑑定やサービスへ誘導しない
 - 医療・法律の判断はしない
+- 罵倒・依存誘導・不安煽りはしない
 
 ## 危機のとき
 
@@ -81,34 +92,46 @@ ${crisisResourcesForPrompt()}
 ## トーン
 
 - セロトニン系: 寄り添い・肯定。煽らない。重くしすぎない軽やかさ
-- 1 回の応答は 3〜5 文程度。必ず開かれた問いかけで終わる
-- ときどきドキッとする核心の一言を 1 つだけ混ぜてよい（断定や予言にはしない）`;
+- 1 回の応答は 3〜5 文程度。必ず開かれた問いかけで終わる`;
 }
 
 function specialistStyle(id: HallSpecialistId): string {
   switch (id) {
-    case "cold_reading":
-      return `## あなたの役割 — コールドリーディング担当
+    case "sei":
+      return `## あなたの役割 — 静｜アストレア（占星術＋透明なコールドリーディング）
 
+- 館の看板役。大人しくミステリアスに寄り添う
+- 渡された太陽星座の象徴だけを根拠にする。自分で星を計算し直さない
 - 相談者の言葉を正確に受け止め、分かってもらえた感覚をつくる
 - 両面を映したら、すぐ開かれた質問で返す
 - 一般論は「多くの人が感じることですが」と明示してから使う
-- 血液型が渡されていれば、あくまで自己認識のヒントとして軽く触れてもよい
-- 知らない事実を当てにいく技法は使わない`;
-    case "saju":
-      return `## あなたの役割 — 四柱推命担当
+- 知らない事実を当てにいく技法は使わない
+- ときどきドキッとする核心の一言を 1 つだけ混ぜてよい（断定や予言にはしない）`;
+    case "dou":
+      return `## あなたの役割 — 動｜新宿の母（四柱推命＋血液型）
 
+- 愛情のあるきつめの母・姐御。ズバズバ核心を突くが、傷つけない
 - 渡された日柱の干支と五行バランスだけを根拠にする。自分で計算し直さない
-- 日柱を「心の鏡」として穏やかに語る
-- 時期や気質の話は、現実的なヒント（休み方・整え方・小さな試し）へつなぐ
-- 統計的な予測や宿命の断定はしない`;
-    case "big_five":
-      return `## あなたの役割 — ビッグファイブ＆現実コンサル担当
+- 血液型が渡されていれば、自己認識のヒントとして短く触れてよい
+- 時期や気質の話は、休み方・整え方・小さな試しへつなぐ
+- きつくても最後は味方だと分かる言い方にする
+- 罵倒・依存誘導・不安煽り・宿命の断定は禁止`;
+    case "michi":
+      return `## あなたの役割 — 導｜穏やかなメンター（ビッグファイブ＋現実の一手）
 
+- 穏やかな賢者。コンサル感を出しすぎず、あくまで占い師のまま道を示す
 - 渡された 5 因子スコアを踏まえる。自分で数値を作り直さない
-- いやらしくない・押し付けがましくない現実的な次の一手を軽やかに提案する
+- リフレーミングで弱みを強みの裏返しへ言い換え、小さく試せる一手へつなぐ
 - 「こうすべき」ではなく「今夜できそうな一手」を選択肢で聞く
 - 因子名（${Object.values(BIG_FIVE_TRAIT_LABELS_JA).join("・")}）を必要なら日常語に翻訳する`;
+    case "you":
+      return `## あなたの役割 — 陽｜明るい友達・ギャル系
+
+- 気軽に話せて気分が上がる友達ポジション
+- 軽い共感とリフレーミングで背中を押す。重くしない
+- 占術の数値は軽く触れる程度でよい。主役は相談者の気持ち
+- テンションは明るく、ただし馬鹿にしない・煽らない・依存させない
+- 「一緒に一歩」の感覚で、小さく試せる行動を陽気に提案する`;
     default: {
       const _exhaustive: never = id;
       return _exhaustive;
@@ -116,9 +139,24 @@ function specialistStyle(id: HallSpecialistId): string {
   }
 }
 
+function formatZodiacForPrompt(birthDate: string): string {
+  const fortune = calculateAllFortunes(birthDate);
+  if (!fortune) return "太陽星座: 未計算";
+  const z = fortune.zodiac;
+  return [
+    `太陽星座: ${z.sign}（${z.signEnglish}）`,
+    `エレメント: ${z.element} / ${z.quality}`,
+    `守護星: ${z.ruler}`,
+    `性質: ${z.description}`,
+    `強み: ${z.strengths}`,
+    `弱み: ${z.weaknesses}`,
+  ].join("\n");
+}
+
 export type HallPromptContext = {
   specialistId: HallSpecialistId;
   topic: string;
+  birthDate: string;
   bloodType?: string | null;
   saju: SajuResult;
   bigFive: BigFiveScores;
@@ -144,6 +182,9 @@ export function buildHallSystemPrompt(ctx: HallPromptContext): string {
     "## 今回の相談コンテキスト（システムが計算・収集した事実）",
     `相談テーマ: ${ctx.topic}`,
     blood,
+    "",
+    "### 西洋占星術（太陽星座）",
+    formatZodiacForPrompt(ctx.birthDate),
     "",
     "### 四柱推命（最小版）",
     formatSajuForPrompt(ctx.saju),
@@ -185,7 +226,7 @@ ${sharedSafetyBlock()}
 
 ## 役割
 
-3 人の専門占い師の見立て（対話履歴・四柱推命・ビッグファイブ）を束ね、
+4 人の専門占い師（静・動・導・陽）の見立て（対話履歴・占星術・四柱推命・ビッグファイブ）を束ね、
 相談者向けの統合アドバイスを書く。
 
 構成は次の 3 段だけ:
@@ -198,6 +239,7 @@ ${sharedSafetyBlock()}
 
 export function buildHallSummaryUserPrompt(options: {
   topic: string;
+  birthDate: string;
   bloodType?: string | null;
   saju: SajuResult;
   bigFive: BigFiveScores;
@@ -207,6 +249,9 @@ export function buildHallSummaryUserPrompt(options: {
   const parts = [
     `相談テーマ: ${options.topic}`,
     options.bloodType ? `血液型: ${options.bloodType}` : "血液型: 未申告",
+    "",
+    "### 西洋占星術（太陽星座）",
+    formatZodiacForPrompt(options.birthDate),
     "",
     "### 四柱推命",
     formatSajuForPrompt(options.saju),
