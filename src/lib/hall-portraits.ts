@@ -16,8 +16,8 @@ export const HALL_TESOU_PORTRAIT_PRIMARY =
 export const HALL_TESOU_PORTRAIT_FALLBACK = "/images/hall/tesou.svg";
 
 const PORTRAIT_BY_ID: Record<HallSpecialistId, string> = {
-  sei: "/images/astrea-full.webp",
-  dou: "/images/hall/dou.webp",
+  sei: "/images/portraits/astrea-v4.jpg",
+  dou: "/images/portraits/shinjuku-haha.jpg",
   michi: "/images/hall/mentor-sage.jpg",
   you: "/images/hall/you.webp",
   tesou: HALL_TESOU_PORTRAIT_PRIMARY,

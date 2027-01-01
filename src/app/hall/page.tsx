@@ -13,6 +13,13 @@ import {
 } from "react";
 import AvatarStage, { type AvatarMode } from "@/components/hall/AvatarStage";
 import HallAdvMessage from "@/components/hall/HallAdvMessage";
+import CurtainTransition from "@/components/hall/CurtainTransition";
+import HallAtmosphere from "@/components/hall/HallAtmosphere";
+import HallExperienceControls from "@/components/hall/HallExperienceControls";
+import HallTitleScreen from "@/components/hall/HallTitleScreen";
+import TypewriterDialogue, {
+  useTypewriterGate,
+} from "@/components/hall/TypewriterDialogue";
 import HallDebugPanel, {
   type HallDebugSnapshot,
 } from "@/components/hall/HallDebugPanel";
@@ -58,6 +65,16 @@ import {
   createSpeechInputSession,
   isSpeechInputSupported,
 } from "@/lib/speech-input";
+import { getHallAudioEngine } from "@/lib/hall/audioEngine";
+import {
+  HALL_BGM_CORRIDOR,
+  hallBgmTrackForSpecialist,
+} from "@/lib/hall/hall-audio-constants";
+import {
+  readHallExperiencePrefs,
+  writeHallExperiencePrefs,
+} from "@/lib/hall/hall-experience-prefs";
+import { usePrefersReducedMotion } from "@/lib/hall/use-prefers-reduced-motion";
 import { getDefaultTtsProvider } from "@/lib/tts";
 
 type EntryForm = {
@@ -89,7 +106,10 @@ function HallPageInner() {
   const debugEnabled =
     searchParams.get("debug") === "1" &&
     process.env.NODE_ENV !== "production";
+  const skipTitle =
+    debugEnabled || searchParams.get("skipTitle") === "1";
   const focusParam = searchParams.get("focus");
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   const [form, setForm] = useState<EntryForm>(INITIAL_FORM);
   const [session, setSession] = useState<HallPublicSession | null>(null);
@@ -127,6 +147,14 @@ function HallPageInner() {
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const micDraftRef = useRef("");
+  const curtainDoneRef = useRef<(() => void) | null>(null);
+  const readingChimePlayedRef = useRef(false);
+
+  const [hallEntered, setHallEntered] = useState(skipTitle);
+  const [curtainActive, setCurtainActive] = useState(false);
+  const [audioMuted, setAudioMuted] = useState(false);
+  const [effectsReduced, setEffectsReduced] = useState(false);
+  const [boothEnterAnim, setBoothEnterAnim] = useState(false);
 
   const visibleSpecialists = useMemo(
     () => listHallSpecialistsForRoster(rosterMode),
@@ -156,12 +184,93 @@ function HallPageInner() {
   useEffect(() => {
     setTtsSupported(ttsRef.current.isSupported());
     setMicSupported(isSpeechInputSupported());
+    const prefs = readHallExperiencePrefs();
+    setAudioMuted(prefs.audioMuted);
+    setEffectsReduced(prefs.effectsReduced);
     return () => {
       ttsRef.current.stop();
       micSessionRef.current?.stop();
       micSessionRef.current = null;
+      getHallAudioEngine().stopAll();
     };
   }, []);
+
+  useEffect(() => {
+    getHallAudioEngine().setMuted(audioMuted);
+    writeHallExperiencePrefs({ audioMuted });
+  }, [audioMuted]);
+
+  useEffect(() => {
+    writeHallExperiencePrefs({ effectsReduced });
+  }, [effectsReduced]);
+
+  useEffect(() => {
+    getHallAudioEngine().setDucking(Boolean(session) && ttsEnabled && isSpeaking);
+  }, [session, ttsEnabled, isSpeaking]);
+
+  const effectiveMotionSettings = useMemo(
+    () =>
+      effectsReduced || prefersReducedMotion
+        ? { ...motionSettings, enabled: false }
+        : motionSettings,
+    [effectsReduced, prefersReducedMotion, motionSettings],
+  );
+
+  const atmosphereActive =
+    hallEntered &&
+    !effectsReduced &&
+    !prefersReducedMotion &&
+    !curtainActive;
+
+  const runCurtain = useCallback(
+    (instant: boolean, onDone: () => void) => {
+      if (instant) {
+        onDone();
+        return;
+      }
+      curtainDoneRef.current = onDone;
+      setCurtainActive(true);
+      getHallAudioEngine().playSfxKey("curtainOpen");
+    },
+    [],
+  );
+
+  const onCurtainComplete = useCallback(() => {
+    setCurtainActive(false);
+    const done = curtainDoneRef.current;
+    curtainDoneRef.current = null;
+    done?.();
+  }, []);
+
+  const handleTitleEnter = () => {
+    const engine = getHallAudioEngine();
+    engine.unlock();
+    engine.setMuted(audioMuted);
+    runCurtain(prefersReducedMotion || effectsReduced, () => {
+      setHallEntered(true);
+      engine.crossfadeTo(HALL_BGM_CORRIDOR);
+      engine.startNightAmbience();
+    });
+  };
+
+  useEffect(() => {
+    if (!hallEntered || session) return;
+    const engine = getHallAudioEngine();
+    if (!engine.isUnlocked()) return;
+    engine.crossfadeTo(HALL_BGM_CORRIDOR);
+    engine.startNightAmbience();
+  }, [hallEntered, session]);
+
+  useEffect(() => {
+    if (!session) {
+      readingChimePlayedRef.current = false;
+      return;
+    }
+    const engine = getHallAudioEngine();
+    if (engine.isUnlocked()) {
+      engine.crossfadeTo(hallBgmTrackForSpecialist(activeSpecialist));
+    }
+  }, [session, activeSpecialist]);
 
   const specialist = useMemo(
     () =>
@@ -172,6 +281,20 @@ function HallPageInner() {
 
   const turnCount = session?.turnCountBySpecialist[activeSpecialist] ?? 0;
   const readingComplete = hallReadingCompleteCopy(turnCount);
+
+  useEffect(() => {
+    if (readingComplete && session && !readingChimePlayedRef.current) {
+      readingChimePlayedRef.current = true;
+      getHallAudioEngine().playSfxKey("crystalChime");
+    }
+  }, [readingComplete, session]);
+
+  const typewriterAnimate = useTypewriterGate({
+    isLatestAssistant: true,
+    effectsReduced,
+    prefersReducedMotion,
+  });
+
   const bgScene = session ? "booth" : "entry";
   const shellClass = [
     hallShellClassName(
@@ -243,15 +366,31 @@ function HallPageInner() {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "session create failed");
-        setSession(data.session);
-        setActiveSpecialist(data.session.activeSpecialist);
+        const engine = getHallAudioEngine();
+        if (!engine.isUnlocked()) {
+          engine.unlock();
+          engine.setMuted(audioMuted);
+        }
+        const instant = prefersReducedMotion || effectsReduced;
+        await new Promise<void>((resolve) => {
+          runCurtain(instant, () => {
+            setSession(data.session);
+            setActiveSpecialist(data.session.activeSpecialist);
+            setBoothEnterAnim(!instant);
+            engine.playSfxKey("crystalChime");
+            engine.crossfadeTo(
+              hallBgmTrackForSpecialist(data.session.activeSpecialist),
+            );
+            resolve();
+          });
+        });
       } catch (e) {
         setError(e instanceof Error ? e.message : "session create failed");
       } finally {
         setBusy(false);
       }
     },
-    [],
+    [audioMuted, effectsReduced, prefersReducedMotion, runCurtain],
   );
 
   const onSubmitEntry = async (e: FormEvent) => {
@@ -303,6 +442,13 @@ function HallPageInner() {
     session?.messages.filter(
       (m) => !m.specialistId || m.specialistId === activeSpecialist,
     ) ?? [];
+
+  const latestAssistantIndex = useMemo(() => {
+    for (let i = visibleMessages.length - 1; i >= 0; i -= 1) {
+      if (visibleMessages[i]?.role === "assistant") return i;
+    }
+    return -1;
+  }, [visibleMessages]);
 
   const latestAssistantText = useMemo(() => {
     for (let i = visibleMessages.length - 1; i >= 0; i -= 1) {
@@ -419,11 +565,26 @@ function HallPageInner() {
 
   return (
     <main className={`${shellClass} relative`}>
+      <HallExperienceControls
+        audioMuted={audioMuted}
+        effectsReduced={effectsReduced}
+        onAudioMutedChange={setAudioMuted}
+        onEffectsReducedChange={setEffectsReduced}
+      />
+      <HallAtmosphere active={atmosphereActive} />
+      <CurtainTransition
+        active={curtainActive}
+        onComplete={onCurtainComplete}
+      />
+      {!hallEntered ? (
+        <HallTitleScreen onEnter={handleTitleEnter} />
+      ) : null}
+      {hallEntered ? (
       <div
         className={`${hallBrightnessClassName(appearance)} ${
           session
             ? "hall-session-layout relative mx-auto w-full max-w-5xl px-3 pb-[env(safe-area-inset-bottom)] pt-3 sm:px-5"
-            : "mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6"
+            : "hall-corridor-fade mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6"
         }`}
       >
         {!session ? (
@@ -672,7 +833,12 @@ function HallPageInner() {
             </button>
           </form>
         ) : (
-          <div className="hall-adv-stage hall-session-stage min-h-0 flex-1">
+          <div
+            className={`hall-adv-stage hall-session-stage min-h-0 flex-1 ${
+              boothEnterAnim ? "hall-booth-enter" : ""
+            }`}
+            onAnimationEnd={() => setBoothEnterAnim(false)}
+          >
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 pb-2">
               <div className="min-w-0">
                 <h2 className="truncate text-sm text-[#f3e6d0] sm:text-base">
@@ -731,7 +897,7 @@ function HallPageInner() {
                   portraitVisible={appearance.portraitVisible}
                   onModeChange={debugEnabled ? setAvatarMode : undefined}
                   isSpeaking={isSpeaking}
-                  motionSettings={motionSettings}
+                  motionSettings={effectiveMotionSettings}
                   immersive
                 />
                 {activeSpecialist === "you" &&
@@ -756,18 +922,43 @@ function HallPageInner() {
                   className="hall-session-messages space-y-3 pr-1"
                 >
                   {visibleMessages.length === 0 ? (
-                    <HallAdvMessage
-                      role="assistant"
-                      content={hallGreetingLine(activeSpecialist)}
-                    />
-                  ) : (
-                    visibleMessages.map((m, i) => (
-                      <HallAdvMessage
-                        key={`${m.role}-${i}`}
-                        role={m.role === "user" ? "user" : "assistant"}
-                        content={m.content}
+                    typewriterAnimate && !busy ? (
+                      <TypewriterDialogue
+                        content={hallGreetingLine(activeSpecialist)}
+                        animate
                       />
-                    ))
+                    ) : (
+                      <HallAdvMessage
+                        role="assistant"
+                        content={hallGreetingLine(activeSpecialist)}
+                      />
+                    )
+                  ) : (
+                    visibleMessages.map((m, i) => {
+                      const isUser = m.role === "user";
+                      if (
+                        !isUser &&
+                        i === latestAssistantIndex &&
+                        typewriterAnimate &&
+                        !busy
+                      ) {
+                        return (
+                          <div
+                            key={`${m.role}-${i}`}
+                            className="mr-auto max-w-[94%]"
+                          >
+                            <TypewriterDialogue content={m.content} animate />
+                          </div>
+                        );
+                      }
+                      return (
+                        <HallAdvMessage
+                          key={`${m.role}-${i}`}
+                          role={isUser ? "user" : "assistant"}
+                          content={m.content}
+                        />
+                      );
+                    })
                   )}
                   {busy ? (
                     <p className="text-xs text-[#cbb89a]">占い師が考えています…</p>
@@ -946,7 +1137,8 @@ function HallPageInner() {
           </div>
         ) : null}
       </div>
-      {!session ? (
+      ) : null}
+      {hallEntered && !session ? (
         <HallFeedbackButton
           specialistLabel={specialist.shortLabel}
           turnCount={turnCount}

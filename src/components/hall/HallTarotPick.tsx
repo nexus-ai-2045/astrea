@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { getHallAudioEngine } from "@/lib/hall/audioEngine";
 import { HALL_ENTRY_TAROT_OPTIONS } from "@/lib/hall-entry";
 import {
   drawHallTarotOrientation,
@@ -151,6 +152,7 @@ export default function HallTarotPick({
     () => new Set(draws.map((d) => d.cardNumber)),
     [draws],
   );
+  const shuffleSfxPlayed = useRef(false);
 
   const onFlip = (index: number) => {
     if (!nextSlot) return;
@@ -167,6 +169,13 @@ export default function HallTarotPick({
       isReversed,
     });
     if (!resolved) return;
+
+    const engine = getHallAudioEngine();
+    if (!shuffleSfxPlayed.current) {
+      engine.playSfxKey("cardShuffle");
+      shuffleSfxPlayed.current = true;
+    }
+    engine.playSfxKey("cardFlip");
 
     const nextDraw: HallTarotDraw = {
       slot: nextSlot,
