@@ -1,5 +1,6 @@
 import { HALL_DIALOGUE_PHASES } from "./hall-dialogue";
 import { listHallFeedbackPublicCopy } from "./hall-feedback";
+import { HALL_PALM_FEATURE_QUESTIONS } from "./hall-palm";
 import { HALL_SPECIALISTS } from "./hall-specialists";
 
 export const HALL_UI_JARGON = [
@@ -26,6 +27,9 @@ export function collectHallPublicCopy(): string[] {
   }
   for (const p of HALL_DIALOGUE_PHASES) {
     lines.push(p.label, p.hint);
+  }
+  for (const q of HALL_PALM_FEATURE_QUESTIONS) {
+    lines.push(q.prompt, ...q.choices.map((c) => c.label));
   }
   lines.push(...Object.values(HALL_TRAIT_LABELS_SOFT));
   lines.push(...listHallFeedbackPublicCopy());

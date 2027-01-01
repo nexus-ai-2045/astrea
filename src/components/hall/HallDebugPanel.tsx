@@ -10,8 +10,17 @@ import {
 } from "@/lib/hall-appearance";
 import { HALL_TARGET_TURNS } from "@/lib/hall-session";
 import type { HallLlmRoute } from "@/lib/hall-llm";
+import {
+  HALL_BG_SOURCE_OPTIONS,
+  HALL_ROSTER_MODE_OPTIONS,
+  type HallBgSource,
+  type HallRosterMode,
+} from "@/lib/hall-prototype";
 import type { HallPublicSession } from "@/lib/hall-session";
-import { HALL_SPECIALISTS, type HallSpecialistId } from "@/lib/hall-specialists";
+import {
+  type HallSpecialist,
+  type HallSpecialistId,
+} from "@/lib/hall-specialists";
 import type { AvatarMode } from "./AvatarStage";
 
 export type HallDebugSnapshot = {
@@ -24,14 +33,19 @@ type HallDebugPanelProps = {
   enabled: boolean;
   session: HallPublicSession | null;
   activeSpecialist: HallSpecialistId;
+  specialists: readonly HallSpecialist[];
   avatarMode: AvatarMode;
   appearance: HallAppearance;
+  bgSource: HallBgSource;
+  rosterMode: HallRosterMode;
   currentTurn: number;
   overrideSystemPrompt: string;
   debugSnapshot: HallDebugSnapshot;
   onSpecialistChange: (id: HallSpecialistId) => void;
   onAvatarModeChange: (mode: AvatarMode) => void;
   onAppearanceChange: (next: HallAppearance) => void;
+  onBgSourceChange: (next: HallBgSource) => void;
+  onRosterModeChange: (next: HallRosterMode) => void;
   onJumpTurn: (turns: number) => void;
   onOverrideSystemPromptChange: (value: string) => void;
   onApplyPreset: (preset: {
@@ -67,14 +81,19 @@ export default function HallDebugPanel({
   enabled,
   session,
   activeSpecialist,
+  specialists,
   avatarMode,
   appearance,
+  bgSource,
+  rosterMode,
   currentTurn,
   overrideSystemPrompt,
   debugSnapshot,
   onSpecialistChange,
   onAvatarModeChange,
   onAppearanceChange,
+  onBgSourceChange,
+  onRosterModeChange,
   onJumpTurn,
   onOverrideSystemPromptChange,
   onApplyPreset,
@@ -88,10 +107,46 @@ export default function HallDebugPanel({
         簡易デバッグパネル（?debug=1・非 production）
       </h2>
 
+      <div className="space-y-3 border border-[#6f5b45]/70 bg-[#120e0c]/55 p-3">
+        <p className="text-sm text-[#f3e6d0]">プロトタイプ比較スイッチ</p>
+
+        <div className="space-y-1">
+          <p className="text-[#cbb89a]">背景比較</p>
+          <div className="flex flex-wrap gap-2">
+            {HALL_BG_SOURCE_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className={`border px-2 py-1 ${toggleClass(bgSource === opt.id)}`}
+                onClick={() => onBgSourceChange(opt.id)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <p className="text-[#cbb89a]">人数構成比較</p>
+          <div className="flex flex-wrap gap-2">
+            {HALL_ROSTER_MODE_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                className={`border px-2 py-1 ${toggleClass(rosterMode === opt.id)}`}
+                onClick={() => onRosterModeChange(opt.id)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
       <div className="space-y-2">
         <p className="text-[#cbb89a]">キャラ即時切替</p>
         <div className="flex flex-wrap gap-2">
-          {HALL_SPECIALISTS.map((s) => (
+          {specialists.map((s) => (
             <button
               key={s.id}
               type="button"

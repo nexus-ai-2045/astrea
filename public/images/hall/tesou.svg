@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 480" role="img" aria-label="手相見の立ち絵プレースホルダ">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3a2c22"/>
+      <stop offset="55%" stop-color="#241910"/>
+      <stop offset="100%" stop-color="#120e0b"/>
+    </linearGradient>
+    <linearGradient id="lamp" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#f0d5a4" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#f0d5a4" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="robe" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6d5844"/>
+      <stop offset="50%" stop-color="#4a3a2c"/>
+      <stop offset="100%" stop-color="#2f241c"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="480" fill="url(#bg)"/>
+  <ellipse cx="180" cy="70" rx="120" ry="56" fill="url(#lamp)"/>
+  <!-- figure -->
+  <ellipse cx="180" cy="118" rx="42" ry="48" fill="#c9b39a"/>
+  <path d="M120 170 C128 148 150 138 180 138 C210 138 232 148 240 170 L248 320 C248 360 220 390 180 390 C140 390 112 360 112 320 Z" fill="url(#robe)"/>
+  <path d="M148 168 C160 186 200 186 212 168" fill="none" stroke="#e8d4b4" stroke-width="3" stroke-linecap="round"/>
+  <!-- palm motif -->
+  <g transform="translate(188 268) rotate(-18)">
+    <ellipse cx="0" cy="0" rx="34" ry="42" fill="#d7c2a8"/>
+    <path d="M-18 8 C-6 -6 8 -10 20 4" fill="none" stroke="#8a6f52" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M-16 16 C-2 6 12 4 22 14" fill="none" stroke="#8a6f52" stroke-width="2" stroke-linecap="round"/>
+    <path d="M-14 24 C0 16 12 16 20 24" fill="none" stroke="#8a6f52" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M-8 -28 L-10 -48" stroke="#d7c2a8" stroke-width="7" stroke-linecap="round"/>
+    <path d="M0 -30 L2 -54" stroke="#d7c2a8" stroke-width="7" stroke-linecap="round"/>
+    <path d="M8 -28 L14 -50" stroke="#d7c2a8" stroke-width="7" stroke-linecap="round"/>
+    <path d="M14 -22 L24 -42" stroke="#d7c2a8" stroke-width="6.5" stroke-linecap="round"/>
+    <path d="M-18 -12 L-30 -28" stroke="#d7c2a8" stroke-width="7" stroke-linecap="round"/>
+  </g>
+  <rect x="0" y="360" width="360" height="120" fill="url(#lamp)" opacity="0.35"/>
+</svg>

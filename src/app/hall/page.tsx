@@ -27,15 +27,25 @@ import { jumpHallSessionToTurn } from "@/lib/hall-debug";
 import {
   HALL_ENTRY_TAROT_OPTIONS,
   HALL_LIGHT_TEMPERAMENT_QUESTIONS,
+  HALL_PALM_FEATURE_QUESTIONS,
 } from "@/lib/hall-entry";
 import { isDialogueArcComplete } from "@/lib/hall-dialogue";
+import {
+  DEFAULT_HALL_BG_SOURCE,
+  DEFAULT_HALL_ROSTER_MODE,
+  hallShellBgClassName,
+  isSpecialistVisibleInRoster,
+  listHallSpecialistsForRoster,
+  type HallBgSource,
+  type HallRosterMode,
+} from "@/lib/hall-prototype";
 import { HALL_TARGET_TURNS, type HallPublicSession } from "@/lib/hall-session";
 import {
-  HALL_SPECIALISTS,
   hallGreetingLine,
   isHallSpecialistId,
   type HallSpecialistId,
 } from "@/lib/hall-specialists";
+import type { HallPalmFeatures } from "@/lib/hall-palm";
 
 type EntryForm = {
   birthDate: string;
@@ -44,6 +54,7 @@ type EntryForm = {
   topic: string;
   lightChoices: Record<string, string>;
   tarotCardNumber: number | null;
+  palmFeatures: HallPalmFeatures;
 };
 
 const INITIAL_FORM: EntryForm = {
@@ -53,6 +64,7 @@ const INITIAL_FORM: EntryForm = {
   topic: "",
   lightChoices: {},
   tarotCardNumber: null,
+  palmFeatures: {},
 };
 
 function HallPageInner() {
@@ -73,6 +85,11 @@ function HallPageInner() {
   const [appearance, setAppearance] = useState<HallAppearance>(
     DEFAULT_HALL_APPEARANCE,
   );
+  const [bgSource, setBgSource] = useState<HallBgSource>(DEFAULT_HALL_BG_SOURCE);
+  const [rosterMode, setRosterMode] = useState<HallRosterMode>(
+    DEFAULT_HALL_ROSTER_MODE,
+  );
+  const [palmPreviewUrl, setPalmPreviewUrl] = useState<string | null>(null);
   const [overrideSystemPrompt, setOverrideSystemPrompt] = useState("");
   const [debugSnapshot, setDebugSnapshot] = useState<HallDebugSnapshot>({
     llmRoute: null,
@@ -80,19 +97,45 @@ function HallPageInner() {
     usedPrompt: null,
   });
 
+  const visibleSpecialists = useMemo(
+    () => listHallSpecialistsForRoster(rosterMode),
+    [rosterMode],
+  );
+
   useEffect(() => {
     if (isHallSpecialistId(focusParam)) {
-      setActiveSpecialist(focusParam);
+      if (isSpecialistVisibleInRoster(focusParam, rosterMode)) {
+        setActiveSpecialist(focusParam);
+      }
     }
-  }, [focusParam]);
+  }, [focusParam, rosterMode]);
+
+  useEffect(() => {
+    if (!isSpecialistVisibleInRoster(activeSpecialist, rosterMode)) {
+      setActiveSpecialist(visibleSpecialists[0]?.id ?? "sei");
+    }
+  }, [activeSpecialist, rosterMode, visibleSpecialists]);
+
+  useEffect(() => {
+    return () => {
+      if (palmPreviewUrl) URL.revokeObjectURL(palmPreviewUrl);
+    };
+  }, [palmPreviewUrl]);
 
   const specialist = useMemo(
-    () => HALL_SPECIALISTS.find((s) => s.id === activeSpecialist)!,
-    [activeSpecialist],
+    () =>
+      visibleSpecialists.find((s) => s.id === activeSpecialist) ??
+      visibleSpecialists[0]!,
+    [activeSpecialist, visibleSpecialists],
   );
 
   const turnCount = session?.turnCountBySpecialist[activeSpecialist] ?? 0;
   const arcComplete = isDialogueArcComplete(turnCount);
+  const bgScene = session ? "booth" : "entry";
+  const shellClass = hallShellClassName(
+    appearance,
+    hallShellBgClassName(bgSource, bgScene, appearance.bgTone),
+  );
 
   const buildEntryPayload = useCallback(
     (
@@ -125,6 +168,11 @@ function HallPageInner() {
           return {
             ...base,
             tarotCardNumber: nextForm.tarotCardNumber,
+          };
+        case "tesou":
+          return {
+            ...base,
+            palmFeatures: nextForm.palmFeatures,
           };
         default: {
           const _exhaustive: never = specialistId;
@@ -194,13 +242,27 @@ function HallPageInner() {
     }
   };
 
+  const onPalmFileChange = (file: File | null) => {
+    if (palmPreviewUrl) URL.revokeObjectURL(palmPreviewUrl);
+    if (!file) {
+      setPalmPreviewUrl(null);
+      return;
+    }
+    setPalmPreviewUrl(URL.createObjectURL(file));
+  };
+
   const visibleMessages =
     session?.messages.filter(
       (m) => !m.specialistId || m.specialistId === activeSpecialist,
     ) ?? [];
 
+  const rosterCopy =
+    rosterMode === "five"
+      ? "星読み・命式・気質・タロット・手相。5 人の AI 占い師が、静かな部屋で話を聴きます。選んだ 1 人と、じっくり 5 往復。"
+      : "星読み・命式・気質・タロット。4 人の AI 占い師が、静かな部屋で話を聴きます。選んだ 1 人と、じっくり 5 往復。";
+
   return (
-    <main className={hallShellClassName(appearance)}>
+    <main className={shellClass}>
       <div
         className={`${hallBrightnessClassName(appearance)} mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 sm:px-6`}
       >
@@ -210,9 +272,7 @@ function HallPageInner() {
             占いの館
           </h1>
           <p className="max-w-2xl text-sm leading-relaxed text-[#d7c6aa]">
-            星読み・命式・気質・タロット。4
-            人の AI 占い師が、静かな部屋で話を聴きます。選んだ 1
-            人と、じっくり 5 往復。
+            {rosterCopy}
           </p>
           <Link href="/" className="inline-block text-xs text-[#b9a78a] underline">
             既存のアストレア鑑定へ
@@ -222,7 +282,7 @@ function HallPageInner() {
         {!session ? (
           <form
             onSubmit={onSubmitEntry}
-            className="hall-soft-rise space-y-5 border border-[#d8c4a4]/25 bg-[#1f1915]/70 p-5"
+            className="hall-soft-rise hall-panel-veil space-y-5 border border-[#d8c4a4]/25 p-5"
           >
             <h2 className="text-lg text-[#f3e6d0]">館の入口</h2>
 
@@ -233,6 +293,7 @@ function HallPageInner() {
               <SpecialistSelect
                 value={activeSpecialist}
                 onChange={setActiveSpecialist}
+                specialists={visibleSpecialists}
               />
             </fieldset>
 
@@ -366,6 +427,68 @@ function HallPageInner() {
               </fieldset>
             ) : null}
 
+            {activeSpecialist === "tesou" ? (
+              <fieldset className="space-y-3">
+                <legend className="text-sm text-[#f3e6d0]">
+                  手の印象を 3 つ選ぶ
+                </legend>
+                {HALL_PALM_FEATURE_QUESTIONS.map((q) => (
+                  <div key={q.id} className="space-y-2">
+                    <p className="text-xs text-[#d7c6aa]">{q.prompt}</p>
+                    <div className="flex flex-wrap gap-2">
+                      {q.choices.map((c) => {
+                        const selected = form.palmFeatures[q.id] === c.id;
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() =>
+                              setForm((f) => ({
+                                ...f,
+                                palmFeatures: {
+                                  ...f.palmFeatures,
+                                  [q.id]: c.id,
+                                },
+                              }))
+                            }
+                            className={`border px-3 py-1.5 text-xs ${
+                              selected
+                                ? "border-[#e8c48c] bg-[#e8c48c]/15 text-[#f7edd8]"
+                                : "border-[#6f5b45] text-[#cbb89a]"
+                            }`}
+                          >
+                            {c.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+                <label className="block space-y-2 text-sm">
+                  <span>手のひら写真（任意・この端末だけのプレビュー）</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) =>
+                      onPalmFileChange(e.target.files?.[0] ?? null)
+                    }
+                    className="block w-full text-xs text-[#cbb89a]"
+                  />
+                  <p className="text-[11px] leading-relaxed text-[#b9a78a]">
+                    写真は外部へ送らず、サーバにも保存しません。相談内容の個人情報は 0 件です。
+                  </p>
+                  {palmPreviewUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={palmPreviewUrl}
+                      alt="手のひらプレビュー（端末内のみ）"
+                      className="mt-2 max-h-40 rounded border border-[#6f5b45]/70 object-contain"
+                    />
+                  ) : null}
+                </label>
+              </fieldset>
+            ) : null}
+
             <label className="block space-y-1 text-sm">
               <span>相談テーマ</span>
               <input
@@ -398,7 +521,7 @@ function HallPageInner() {
                 portraitVisible={appearance.portraitVisible}
                 onModeChange={debugEnabled ? setAvatarMode : undefined}
               />
-              <div className="space-y-1 border border-[#d8c4a4]/20 bg-[#1a1512]/55 px-3 py-3">
+              <div className="hall-panel-veil space-y-1 border border-[#d8c4a4]/20 px-3 py-3">
                 <p className="text-sm font-medium text-[#f3e6d0]">
                   {specialist.shortLabel}
                 </p>
@@ -430,7 +553,7 @@ function HallPageInner() {
               ) : null}
             </div>
 
-            <section className="flex min-h-[420px] flex-col border border-[#d8c4a4]/25 bg-[#1f1915]/70">
+            <section className="hall-panel-veil flex min-h-[420px] flex-col border border-[#d8c4a4]/25">
               <div className="border-b border-[#d8c4a4]/20 px-4 py-3">
                 <h2 className="text-base text-[#f3e6d0]">{specialist.name}</h2>
                 <p className="text-xs text-[#e8c48c]">{specialist.craft}</p>
@@ -483,14 +606,19 @@ function HallPageInner() {
           enabled={debugEnabled}
           session={session}
           activeSpecialist={activeSpecialist}
+          specialists={visibleSpecialists}
           avatarMode={avatarMode}
           appearance={appearance}
+          bgSource={bgSource}
+          rosterMode={rosterMode}
           currentTurn={turnCount}
           overrideSystemPrompt={overrideSystemPrompt}
           debugSnapshot={debugSnapshot}
           onSpecialistChange={setActiveSpecialist}
           onAvatarModeChange={setAvatarMode}
           onAppearanceChange={setAppearance}
+          onBgSourceChange={setBgSource}
+          onRosterModeChange={setRosterMode}
           onJumpTurn={(turns) => {
             setSession((prev) =>
               prev
@@ -511,6 +639,11 @@ function HallPageInner() {
                 feel: "c",
               },
               tarotCardNumber: HALL_ENTRY_TAROT_OPTIONS[0]?.number ?? 0,
+              palmFeatures: {
+                life: "clear",
+                head: "curve",
+                heart: "up",
+              },
             };
             setForm(nextForm);
             void createSession(buildEntryPayload(activeSpecialist, nextForm));

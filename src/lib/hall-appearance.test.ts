@@ -21,6 +21,9 @@ describe("館の見た目スイッチ", () => {
       hallShellClassName({ ...DEFAULT_HALL_APPEARANCE, bgTone: "cool" }),
     ).toContain("hall-shell--bg-cool");
     expect(
+      hallShellClassName(DEFAULT_HALL_APPEARANCE, "hall-shell--bg-v3-entry"),
+    ).toContain("hall-shell--bg-v3-entry");
+    expect(
       hallBrightnessClassName({
         ...DEFAULT_HALL_APPEARANCE,
         brightness: "dim",

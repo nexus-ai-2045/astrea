@@ -11,9 +11,15 @@ const PORTRAIT_BY_ID: Record<HallSpecialistId, string> = {
   dou: "/images/hall/dou.webp",
   michi: "/images/hall/mentor-sage.jpg",
   you: "/images/hall/you.webp",
+  tesou: "/images/hall/tesou.svg",
 };
 
-export type HallPortraitTone = "sei" | "dou" | "michi" | "you";
+export type HallPortraitTone =
+  | "sei"
+  | "dou"
+  | "michi"
+  | "you"
+  | "tesou";
 
 export function getHallPortraitSrc(
   specialistId: HallSpecialistId | string | null | undefined,

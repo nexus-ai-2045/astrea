@@ -109,6 +109,7 @@ export function countTurnsBySpecialist(
     dou: 0,
     michi: 0,
     you: 0,
+    tesou: 0,
   };
   for (const m of messages) {
     if (m.role !== "user") continue;

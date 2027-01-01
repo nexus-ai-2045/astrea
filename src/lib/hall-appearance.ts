@@ -40,10 +40,15 @@ export const HALL_PORTRAIT_SIZE_OPTIONS: {
   { id: "lg", label: "大" },
 ];
 
-export function hallShellClassName(appearance: HallAppearance): string {
+export function hallShellClassName(
+  appearance: HallAppearance,
+  extraBgClass?: string | null,
+): string {
   return [
     "hall-shell min-h-screen text-[#f2e8d8]",
-    `hall-shell--bg-${appearance.bgTone}`,
+    extraBgClass && extraBgClass.trim()
+      ? extraBgClass
+      : `hall-shell--bg-${appearance.bgTone}`,
   ].join(" ");
 }
 

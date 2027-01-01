@@ -5,6 +5,7 @@ import {
   parseHallEntryPayload,
   scoreLightTemperament,
 } from "./hall-entry";
+import { HALL_PALM_FEATURE_QUESTIONS } from "./hall-palm";
 
 describe("館の入口入力", () => {
   it("静は生年月日と任意の出生時刻を受け取る", () => {
@@ -71,5 +72,28 @@ describe("館の入口入力", () => {
     expect(ok.ok).toBe(true);
     if (!ok.ok) return;
     expect(ok.value.extras.tarotCardName).toBeTruthy();
+  });
+
+  it("手は 3 タップの手相特徴が必須", () => {
+    expect(HALL_PALM_FEATURE_QUESTIONS).toHaveLength(3);
+    const missing = parseHallEntryPayload({
+      activeSpecialist: "tesou",
+      topic: "生き方",
+      palmFeatures: { life: "clear" },
+    });
+    expect(missing.ok).toBe(false);
+
+    const ok = parseHallEntryPayload({
+      activeSpecialist: "tesou",
+      topic: "生き方",
+      palmFeatures: { life: "branch", head: "straight", heart: "flat" },
+    });
+    expect(ok.ok).toBe(true);
+    if (!ok.ok) return;
+    expect(ok.value.extras.palmFeatures).toEqual({
+      life: "branch",
+      head: "straight",
+      heart: "flat",
+    });
   });
 });
