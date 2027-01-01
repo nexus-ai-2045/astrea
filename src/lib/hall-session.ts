@@ -8,6 +8,10 @@ import {
   type BigFiveScores,
 } from "./big-five";
 import {
+  parseEntryJson,
+  type HallEntryExtras,
+} from "./hall-entry";
+import {
   getHallSpecialist,
   isHallSpecialistId,
   type HallSpecialistId,
@@ -85,6 +89,7 @@ export type HallPublicSession = {
   activeSpecialist: HallSpecialistId;
   saju: SajuResult;
   bigFive: BigFiveScores;
+  entry: HallEntryExtras;
   messages: {
     role: "user" | "assistant";
     content: string;
@@ -121,6 +126,7 @@ export function buildPublicHallSession(input: {
   activeSpecialist: string;
   sajuJson: string;
   bigFiveJson: string;
+  entryJson?: string | null;
   messages: {
     role: "user" | "assistant";
     content: string;
@@ -153,6 +159,7 @@ export function buildPublicHallSession(input: {
     activeSpecialist,
     saju,
     bigFive,
+    entry: parseEntryJson(input.entryJson),
     messages,
     summaries,
     integratedAdvice: input.integratedAdvice,

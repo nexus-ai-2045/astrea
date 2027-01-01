@@ -66,6 +66,7 @@ const SCHEMA = `
     messages_json TEXT NOT NULL DEFAULT '[]',
     summaries_json TEXT NOT NULL DEFAULT '{}',
     integrated_advice TEXT,
+    entry_json TEXT NOT NULL DEFAULT '{}',
     created_at TEXT DEFAULT (datetime('now')),
     updated_at TEXT DEFAULT (datetime('now'))
   );
@@ -194,6 +195,7 @@ export function _resetAdapterForTesting(dbPath: string = ":memory:"): void {
  */
 const ADDITIVE_MIGRATIONS = [
   "ALTER TABLE sessions ADD COLUMN rag_approved INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE hall_sessions ADD COLUMN entry_json TEXT NOT NULL DEFAULT '{}'",
 ];
 
 export async function ensureSchema() {
@@ -322,6 +324,7 @@ export type HallSessionRecord = {
   messages: HallMessage[];
   summaries: Record<string, string>;
   integratedAdvice: string | null;
+  entryJson: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -381,6 +384,7 @@ function rowToHallSession(row: Record<string, unknown>): HallSessionRecord {
     summaries: parseJsonObject(row.summaries_json),
     integratedAdvice:
       row.integrated_advice == null ? null : String(row.integrated_advice),
+    entryJson: String(row.entry_json ?? "{}"),
     createdAt: String(row.created_at ?? ""),
     updatedAt: String(row.updated_at ?? ""),
   };
@@ -394,14 +398,15 @@ export async function createHallSession(input: {
   bigFiveJson: string;
   sajuJson: string;
   activeSpecialist: string;
+  entryJson?: string;
 }): Promise<HallSessionRecord> {
   await ensureSchema();
   const db = getAdapter();
   await db.execute(
     `INSERT INTO hall_sessions (
       id, birth_date, blood_type, topic, big_five_json, saju_json,
-      active_specialist, messages_json, summaries_json
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, '[]', '{}')`,
+      active_specialist, messages_json, summaries_json, entry_json
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, '[]', '{}', ?)`,
     [
       input.id,
       input.birthDate,
@@ -410,6 +415,7 @@ export async function createHallSession(input: {
       input.bigFiveJson,
       input.sajuJson,
       input.activeSpecialist,
+      input.entryJson ?? "{}",
     ],
   );
   const session = await getHallSession(input.id);
@@ -427,7 +433,7 @@ export async function getHallSession(
   const { rows } = await db.execute(
     `SELECT id, birth_date, blood_type, topic, big_five_json, saju_json,
             active_specialist, messages_json, summaries_json, integrated_advice,
-            created_at, updated_at
+            entry_json, created_at, updated_at
      FROM hall_sessions WHERE id = ?`,
     [id],
   );

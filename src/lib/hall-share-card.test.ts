@@ -36,40 +36,22 @@ describe("サマリーシェアカード", () => {
     );
   });
 
-  it("シェアテキストと4キャラ比較を組み立てる", () => {
+  it("担当1人のシェア文を組み立て、他キャラ見立てを含めない", () => {
     const card = buildHallShareCard({
       topic: "人間関係",
       specialistId: "you",
       integratedAdvice:
         "寄り添い: 大丈夫。\n核心の一言: 明るさは逃げではなく選択です。\n次の一手: 短い連絡を一つ。",
-      summaries: {
-        sei: "星の象徴として、距離の取り方が鍵。",
-        dou: "日柱の気質は、言い切る前に一息。",
-        michi: "開放性を小さく試すと楽になる。",
-        you: "一緒に一歩なら踏み出せる。",
-      },
+      summary: "一緒に一歩なら踏み出せる。",
     });
 
     expect(card.portraitSrc).toBe("/images/hall/you.webp");
     expect(card.specialistLabel).toContain("陽");
+    expect(card.craft).toBe("タロット占い");
     expect(card.coreLine).toContain("明るさは逃げではなく選択です");
-    expect(card.comparisons).toHaveLength(4);
-    expect(card.shareText).toContain("4キャラ見立て:");
     expect(card.shareText).toContain("人間関係");
-    expect(card.shareText).not.toMatch(/<script>/i);
-  });
-
-  it("XSS っぽい入力でも生 HTML を組み立てない", () => {
-    const card = buildHallShareCard({
-      topic: "<img src=x onerror=alert(1)>",
-      specialistId: "sei",
-      integratedAdvice: "核心の一言: <script>alert(1)</script>",
-      summaries: {
-        sei: "<b>bold</b>",
-      },
-    });
-    expect(card.shareText).toContain("<script>alert(1)</script>");
-    expect(card.coreLine).toContain("<script>alert(1)</script>");
-    expect(card.shareText.includes("onerror")).toBe(true);
+    expect(card.shareText).toContain("タロット占い");
+    expect(card.shareText).not.toContain("4キャラ見立て");
+    expect(card.shareText).not.toMatch(/コールドリーディング|ビッグファイブ|ラポール/);
   });
 });

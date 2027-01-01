@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { getHallSession, updateHallSession } from "@/lib/db";
+import { parseEntryJson } from "@/lib/hall-entry";
 import { runHallLlm } from "@/lib/hall-llm";
 import {
   buildPublicHallSession,
@@ -63,6 +64,7 @@ export async function POST(request: NextRequest) {
 
   const saju = JSON.parse(row.sajuJson) as SajuResult;
   const bigFive = JSON.parse(row.bigFiveJson) as BigFiveScores;
+  const entry = parseEntryJson(row.entryJson);
 
   const systemPrompt = buildHallSystemPrompt({
     specialistId,
@@ -71,6 +73,7 @@ export async function POST(request: NextRequest) {
     bloodType: row.bloodType,
     saju,
     bigFive,
+    entry,
     overrideSystemPrompt,
   });
 
@@ -97,6 +100,10 @@ export async function POST(request: NextRequest) {
     turn,
     systemPrompt,
     userPrompt,
+    specialistId,
+    entry,
+    bloodType: row.bloodType,
+    dayPillarLabel: saju.dayPillar.label,
   });
 
   const now = new Date().toISOString();
@@ -137,6 +144,7 @@ export async function POST(request: NextRequest) {
     activeSpecialist: updated.activeSpecialist,
     sajuJson: updated.sajuJson,
     bigFiveJson: updated.bigFiveJson,
+    entryJson: updated.entryJson,
     messages: updated.messages,
     summaries: updated.summaries,
     integratedAdvice: updated.integratedAdvice,

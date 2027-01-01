@@ -12,11 +12,11 @@ describe("5往復の対話進行", () => {
   it("5 段階のフェーズが定義されている", () => {
     expect(HALL_DIALOGUE_PHASES).toHaveLength(5);
     expect(HALL_DIALOGUE_PHASES.map((p) => p.label)).toEqual([
-      "安心・ラポール",
-      "聞き出し",
-      "鏡映し",
+      "安心できる会話",
+      "気持ちを聴く",
+      "映し返す",
       "核心の一言",
-      "現実的な一手",
+      "今夜の一手",
     ]);
     expect(HALL_TARGET_TURNS).toBe(5);
   });

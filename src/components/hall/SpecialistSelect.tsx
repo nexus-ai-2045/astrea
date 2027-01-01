@@ -15,77 +15,20 @@ import {
 type SpecialistSelectProps = {
   value: HallSpecialistId;
   onChange: (id: HallSpecialistId) => void;
-  layout?: "grid" | "rail";
 };
 
 export default function SpecialistSelect({
   value,
   onChange,
-  layout = "grid",
 }: SpecialistSelectProps) {
   const [broken, setBroken] = useState<Partial<Record<HallSpecialistId, boolean>>>(
     {},
   );
 
-  if (layout === "rail") {
-    return (
-      <div
-        role="radiogroup"
-        aria-label="担当キャラ"
-        className="space-y-2"
-      >
-        {HALL_SPECIALISTS.map((s) => {
-          const selected = value === s.id;
-          const src = broken[s.id]
-            ? HALL_PORTRAIT_FALLBACK
-            : getHallPortraitSrc(s.id);
-          const tone = getHallPortraitTone(s.id);
-          return (
-            <button
-              key={s.id}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              onClick={() => onChange(s.id)}
-              className={`flex w-full items-center gap-3 border px-2 py-2 text-left transition-colors duration-300 ${
-                selected
-                  ? "border-[#e8c48c] bg-[#e8c48c]/10"
-                  : "border-[#6f5b45]/80 hover:border-[#cbb89a]/70"
-              }`}
-            >
-              <span className="relative h-14 w-11 shrink-0 overflow-hidden bg-[#15110f]">
-                <Image
-                  src={src}
-                  alt=""
-                  fill
-                  sizes="44px"
-                  className={`hall-portrait hall-portrait--${tone} object-cover object-top`}
-                  onError={() =>
-                    setBroken((prev) =>
-                      prev[s.id] ? prev : { ...prev, [s.id]: true },
-                    )
-                  }
-                />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-medium text-[#f3e6d0]">
-                  {s.shortLabel}
-                </span>
-                <span className="block truncate text-[11px] text-[#b9a78a]">
-                  {s.blurb}
-                </span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    );
-  }
-
   return (
     <div
       role="radiogroup"
-      aria-label="担当キャラ"
+      aria-label="担当の占い師"
       className="grid grid-cols-2 gap-3 sm:grid-cols-4"
     >
       {HALL_SPECIALISTS.map((s) => {
@@ -125,6 +68,9 @@ export default function SpecialistSelect({
             <div className="space-y-1 px-2.5 py-2">
               <div className="text-sm font-medium text-[#f3e6d0]">
                 {s.shortLabel}
+              </div>
+              <div className="text-[11px] font-medium tracking-wide text-[#e8c48c]">
+                {s.craft}
               </div>
               <div className="text-[11px] leading-relaxed text-[#b9a78a]">
                 {s.blurb}

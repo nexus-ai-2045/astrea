@@ -1,5 +1,5 @@
 import {
-  HALL_SPECIALISTS,
+  getHallSpecialist,
   type HallSpecialistId,
 } from "./hall-specialists";
 import { getHallPortraitSrc } from "./hall-portraits";
@@ -8,20 +8,17 @@ export type HallShareCardInput = {
   topic: string;
   specialistId: HallSpecialistId;
   integratedAdvice: string | null;
-  summaries: Partial<Record<HallSpecialistId, string>>;
+  summary?: string | null;
 };
 
 export type HallShareCardModel = {
   specialistId: HallSpecialistId;
   specialistLabel: string;
+  craft: string;
   portraitSrc: string;
   topic: string;
   coreLine: string;
-  comparisons: {
-    id: HallSpecialistId;
-    label: string;
-    excerpt: string;
-  }[];
+  summaryBody: string;
   shareText: string;
 };
 
@@ -88,46 +85,34 @@ export function extractCoreLine(
   return "いまの気持ちを、短く言葉にしてみることが第一歩です。";
 }
 
-function pickComparisonExcerpt(raw: string | undefined): string {
-  const text = (raw ?? "").trim();
-  if (!text) return "まだ十分な対話がありません。";
-  return firstMeaningfulLine(text) || "対話がまだ少ないです。";
-}
-
 export function buildHallShareCard(
   input: HallShareCardInput,
 ): HallShareCardModel {
-  const specialist =
-    HALL_SPECIALISTS.find((s) => s.id === input.specialistId) ??
-    HALL_SPECIALISTS[0];
-  const coreLine = extractCoreLine(
-    input.integratedAdvice,
-    input.summaries[specialist.id],
-  );
-  const comparisons = HALL_SPECIALISTS.map((s) => ({
-    id: s.id,
-    label: s.shortLabel,
-    excerpt: pickComparisonExcerpt(input.summaries[s.id]),
-  }));
+  const specialist = getHallSpecialist(input.specialistId);
+  const summaryBody = (input.integratedAdvice ?? input.summary ?? "").trim();
+  const coreLine = extractCoreLine(input.integratedAdvice, input.summary);
 
   const shareText = [
     "占いの館｜アストレア",
     `担当: ${specialist.shortLabel}`,
+    `占い: ${specialist.craft}`,
     `テーマ: ${input.topic}`,
     "",
     `核心の一言: ${coreLine}`,
-    "",
-    "4キャラ見立て:",
-    ...comparisons.map((c) => `- ${c.label}: ${c.excerpt}`),
-  ].join("\n");
+    summaryBody ? "" : null,
+    summaryBody || null,
+  ]
+    .filter((line): line is string => line !== null)
+    .join("\n");
 
   return {
     specialistId: specialist.id,
     specialistLabel: specialist.shortLabel,
+    craft: specialist.craft,
     portraitSrc: getHallPortraitSrc(specialist.id),
     topic: input.topic,
     coreLine,
-    comparisons,
+    summaryBody,
     shareText,
   };
 }

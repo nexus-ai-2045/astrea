@@ -21,20 +21,20 @@ export const HALL_DIALOGUE_PHASES: readonly HallDialoguePhase[] = [
   {
     id: "rapport",
     turn: 1,
-    label: "安心・ラポール",
-    hint: "場をあたため、AI 開示と受容で土台をつくる",
+    label: "安心できる会話",
+    hint: "場をあたため、AI だと伝えながら受け止める",
   },
   {
     id: "listen",
     turn: 2,
-    label: "聞き出し",
+    label: "気持ちを聴く",
     hint: "相談者の言葉を広げ、いまの焦点を聴く",
   },
   {
     id: "mirror",
     turn: 3,
-    label: "鏡映し",
-    hint: "聞いた内容を映し返し、分かってもらえた感をつくる",
+    label: "映し返す",
+    hint: "聞いた内容を返し、分かってもらえた感をつくる",
   },
   {
     id: "core",
@@ -45,7 +45,7 @@ export const HALL_DIALOGUE_PHASES: readonly HallDialoguePhase[] = [
   {
     id: "action",
     turn: 5,
-    label: "現実的な一手",
+    label: "今夜の一手",
     hint: "今夜できそうな小さな次の一手へつなぐ",
   },
 ] as const;

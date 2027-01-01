@@ -3,10 +3,15 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import NextVisitCards from "@/components/hall/NextVisitCards";
 import SummaryShareCard from "@/components/hall/SummaryShareCard";
-import { BIG_FIVE_TRAIT_LABELS_JA, BIG_FIVE_TRAITS } from "@/lib/big-five";
+import { BIG_FIVE_TRAITS } from "@/lib/big-five";
 import type { HallPublicSession } from "@/lib/hall-session";
-import { HALL_SPECIALISTS, isHallSpecialistId } from "@/lib/hall-specialists";
+import {
+  getHallSpecialist,
+  isHallSpecialistId,
+} from "@/lib/hall-specialists";
+import { HALL_TRAIT_LABELS_SOFT } from "@/lib/hall-ui-copy";
 
 function HallSummaryInner() {
   const searchParams = useSearchParams();
@@ -70,19 +75,20 @@ function HallSummaryInner() {
       : "sei";
   }, [session]);
 
+  const specialist = getHallSpecialist(shareSpecialistId);
+  const hallHref = `/hall${debugEnabled ? "?debug=1" : ""}`;
+
   return (
     <main className="min-h-screen bg-[linear-gradient(165deg,#1b1612_0%,#2a211a_42%,#14100e_100%)] text-[#f2e8d8]">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6">
         <header className="hall-soft-rise space-y-2">
           <p className="text-xs tracking-[0.2em] text-[#cbb89a]">HALL SUMMARY</p>
-          <h1 className="text-3xl font-medium text-[#f7edd8]">統合アドバイス</h1>
+          <h1 className="text-3xl font-medium text-[#f7edd8]">今日のまとめ</h1>
           <p className="text-sm text-[#d7c6aa]">
-            静・動・導・陽の見立てを束ね、寄り添い・核心の一言・現実的な次の一手へ。
+            {specialist.shortLabel}（{specialist.craft}
+            ）との対話から、寄り添い・核心の一言・今夜の一手へ。
           </p>
-          <Link
-            href={`/hall${debugEnabled ? "?debug=1" : ""}`}
-            className="inline-block text-xs text-[#b9a78a] underline"
-          >
+          <Link href={hallHref} className="inline-block text-xs text-[#b9a78a] underline">
             館へ戻る
           </Link>
         </header>
@@ -100,43 +106,37 @@ function HallSummaryInner() {
                 topic: session.topic,
                 specialistId: shareSpecialistId,
                 integratedAdvice: session.integratedAdvice,
-                summaries: session.summaries,
+                summary: session.summaries[shareSpecialistId] ?? null,
               }}
             />
 
             <section className="space-y-2 border border-[#d8c4a4]/25 bg-[#1f1915]/70 p-4 text-sm">
               <p>テーマ: {session.topic}</p>
               <p>
-                日柱: {session.saju.dayPillar.label} ／ 血液型:{" "}
-                {session.bloodType ?? "未申告"}
+                担当: {specialist.shortLabel} ／ 占い: {specialist.craft}
               </p>
-              <p>
-                ビッグファイブ:{" "}
-                {BIG_FIVE_TRAITS.map(
-                  (t) =>
-                    `${BIG_FIVE_TRAIT_LABELS_JA[t]} ${session.bigFive[t]}`,
-                ).join(" / ")}
-              </p>
-            </section>
-
-            <section className="space-y-3">
-              <h2 className="text-lg text-[#f3e6d0]">4キャラの見立て</h2>
-              {HALL_SPECIALISTS.map((s) => (
-                <article
-                  key={s.id}
-                  className="border border-[#d8c4a4]/20 bg-[#1f1915]/60 p-4"
-                >
-                  <h3 className="text-sm text-[#e8c48c]">{s.shortLabel}</h3>
-                  <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-[#efe4d2]">
-                    {session.summaries[s.id] || "まだ十分な対話がありません。"}
-                  </p>
-                </article>
-              ))}
+              {shareSpecialistId === "dou" ? (
+                <p>
+                  命式の手がかり: {session.saju.dayPillar.label} ／ 血液型:{" "}
+                  {session.bloodType ?? "未申告"}
+                </p>
+              ) : null}
+              {shareSpecialistId === "michi" ? (
+                <p>
+                  5つの気質:{" "}
+                  {BIG_FIVE_TRAITS.map(
+                    (t) =>
+                      `${HALL_TRAIT_LABELS_SOFT[t]} ${session.bigFive[t]}`,
+                  ).join(" / ")}
+                </p>
+              ) : null}
             </section>
 
             <section className="space-y-3 border border-[#e8c48c]/30 bg-[#1f1915]/80 p-5">
               <div className="flex items-center justify-between gap-3">
-                <h2 className="text-lg text-[#f3e6d0]">束ねた統合アドバイス</h2>
+                <h2 className="text-lg text-[#f3e6d0]">
+                  {specialist.shortLabel}のまとめ
+                </h2>
                 <button
                   type="button"
                   onClick={generate}
@@ -165,6 +165,8 @@ function HallSummaryInner() {
                 </p>
               ) : null}
             </section>
+
+            <NextVisitCards currentId={shareSpecialistId} hallHref={hallHref} />
           </>
         ) : (
           <p className="text-sm text-[#b9a78a]">読み込み中…</p>

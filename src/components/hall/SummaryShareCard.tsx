@@ -53,6 +53,7 @@ export default function SummaryShareCard({ input }: SummaryShareCardProps) {
             <h2 className="text-lg text-[#f3e6d0]">
               {card.specialistLabel}
             </h2>
+            <p className="text-xs text-[#e8c48c]">{card.craft}</p>
             <p className="text-xs text-[#b9a78a]">テーマ: {card.topic}</p>
           </div>
 
@@ -60,18 +61,11 @@ export default function SummaryShareCard({ input }: SummaryShareCardProps) {
             {card.coreLine}
           </blockquote>
 
-          <div className="space-y-2">
-            <h3 className="text-sm text-[#e8c48c]">4キャラ見立て比較</h3>
-            <ul className="space-y-2">
-              {card.comparisons.map((c) => (
-                <li key={c.id} className="text-xs leading-relaxed text-[#d7c6aa]">
-                  <span className="text-[#f3e6d0]">{c.label}</span>
-                  <span className="text-[#8f7d66]"> — </span>
-                  {c.excerpt}
-                </li>
-              ))}
-            </ul>
-          </div>
+          {card.summaryBody ? (
+            <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#d7c6aa]">
+              {card.summaryBody}
+            </p>
+          ) : null}
 
           <button
             type="button"
