@@ -3,7 +3,7 @@ import { buildHallFallbackReply } from "./hall-llm";
 import { HALL_SPECIALIST_IDS } from "./hall-specialists";
 
 describe("館のフォールバック応答", () => {
-  it("4キャラで口調と占術モチーフが違う", () => {
+  it("5キャラで口調と占術モチーフが違う", () => {
     const replies = Object.fromEntries(
       HALL_SPECIALIST_IDS.map((id) => [
         id,
@@ -12,11 +12,13 @@ describe("館のフォールバック応答", () => {
           topic: "人間関係",
           bloodType: "A",
           dayPillarLabel: "壬戌",
+          turn: 1,
           entry: {
             birthTime: "21:15",
             tarotCardNumber: 0,
             tarotCardName: "愚者",
             lightChoices: {},
+            palmFeatures: { life: "clear", head: "curve", heart: "up" },
           },
         }),
       ]),
@@ -34,7 +36,35 @@ describe("館のフォールバック応答", () => {
     expect(replies.you).toMatch(/陽だよ|やっほー|愚者/);
     expect(replies.you).toMatch(/逆位置|人間関係|連絡/);
 
+    expect(replies.tesou).toMatch(/手｜手相見|AI の占い師/);
+    expect(replies.tesou).toMatch(/くっきり|ゆるくカーブ|上向き/);
+
     const set = new Set(Object.values(replies));
-    expect(set.size).toBe(4);
+    expect(set.size).toBe(5);
+  });
+
+  it("手相フォールバックは 5 往復で特徴を織り込む", () => {
+    const entry = {
+      birthTime: null,
+      tarotCardNumber: null,
+      tarotCardName: null,
+      lightChoices: {},
+      palmFeatures: { life: "soft", head: "long", heart: "fine" },
+    };
+    const turns = [1, 2, 3, 4, 5].map((turn) =>
+      buildHallFallbackReply({
+        specialistId: "tesou",
+        topic: "生き方",
+        entry,
+        turn,
+      }),
+    );
+
+    expect(turns[0]).toMatch(/やわらかめ|長め|細やか/);
+    expect(turns[1]).toMatch(/やわらかめ|生き方/);
+    expect(turns[2]).toMatch(/長め|細やか/);
+    expect(turns[3]).toMatch(/核心|やわらかめ|長め|細やか/);
+    expect(turns[4]).toMatch(/今夜の一手|長め|細やか/);
+    expect(new Set(turns).size).toBe(5);
   });
 });

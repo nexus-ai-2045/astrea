@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
     : "sei";
   if (payload.specialistId !== undefined) {
     if (!isHallSpecialistId(payload.specialistId)) {
-      return badRequest("specialistId must be sei|dou|michi|you");
+      return badRequest("specialistId must be sei|dou|michi|you|tesou");
     }
     specialistId = payload.specialistId;
   }

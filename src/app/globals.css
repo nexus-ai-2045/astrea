@@ -613,6 +613,62 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   filter: sepia(0.1) saturate(0.92) brightness(0.96) contrast(1.02);
 }
 
+.hall-portrait--tesou {
+  filter: sepia(0.16) saturate(0.86) brightness(0.93) contrast(1.05);
+}
+
+/* 日本の占いの館 v3: 入口カーテン／個室ブース。暗幕で文字と立ち絵のコントラストを確保 */
+.hall-shell--bg-v3-entry,
+.hall-shell--bg-v3-booth {
+  background-color: #120e0b;
+  background-repeat: no-repeat;
+  background-position: center top;
+  background-size: cover;
+  background-attachment: scroll;
+}
+
+.hall-shell--bg-v3-entry {
+  background-image:
+    linear-gradient(
+      180deg,
+      rgba(12, 8, 6, 0.72) 0%,
+      rgba(18, 12, 9, 0.58) 38%,
+      rgba(10, 7, 5, 0.78) 100%
+    ),
+    radial-gradient(
+      ellipse at 50% 18%,
+      rgba(232, 180, 110, 0.18),
+      transparent 55%
+    ),
+    url("/images/hall/bg-hall-curtain.png");
+}
+
+.hall-shell--bg-v3-booth {
+  background-image:
+    linear-gradient(
+      180deg,
+      rgba(10, 7, 5, 0.78) 0%,
+      rgba(20, 14, 10, 0.62) 42%,
+      rgba(8, 5, 4, 0.84) 100%
+    ),
+    radial-gradient(
+      ellipse at 50% 12%,
+      rgba(210, 150, 90, 0.16),
+      transparent 52%
+    ),
+    url("/images/hall/bg-booth-interior.png");
+}
+
+.hall-panel-veil {
+  background:
+    linear-gradient(
+      165deg,
+      rgba(28, 20, 16, 0.82) 0%,
+      rgba(18, 13, 10, 0.78) 100%
+    );
+  backdrop-filter: blur(1.5px);
+}
+
 @keyframes hall-pace-glow {
   0%,
   100% {

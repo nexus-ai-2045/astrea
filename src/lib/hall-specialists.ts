@@ -1,4 +1,4 @@
-// 館の専門キャラ 4 人（静・動・導・陽）。安全層は共通、話法と人格だけを変える（ADR 0001 D8）。
+// 館の専門キャラ（静・動・導・陽・手）。安全層は共通、話法と人格だけを変える（ADR 0001 D8）。
 
 import { crisisResourcesForPrompt } from "./crisis-resources";
 import {
@@ -8,12 +8,24 @@ import {
 } from "./big-five";
 import { calculateAllFortunes } from "./fortune-engine";
 import type { HallEntryExtras } from "./hall-entry";
+import { formatPalmFeaturesForPrompt } from "./hall-palm";
 import { formatSajuForPrompt, type SajuResult } from "./saju";
 import { MAJOR_ARCANA } from "./tarot";
 
-export const HALL_SPECIALIST_IDS = ["sei", "dou", "michi", "you"] as const;
+export const HALL_CORE_SPECIALIST_IDS = [
+  "sei",
+  "dou",
+  "michi",
+  "you",
+] as const;
+
+export const HALL_SPECIALIST_IDS = [
+  ...HALL_CORE_SPECIALIST_IDS,
+  "tesou",
+] as const;
 
 export type HallSpecialistId = (typeof HALL_SPECIALIST_IDS)[number];
+export type HallCoreSpecialistId = (typeof HALL_CORE_SPECIALIST_IDS)[number];
 
 export type HallSpecialist = {
   id: HallSpecialistId;
@@ -59,7 +71,21 @@ export const HALL_SPECIALISTS: readonly HallSpecialist[] = [
       "明るいギャル口調なのにタロットガチ勢。恋愛経験も豊富で、絡みの助言が鋭い",
     teaser: "タロット占いならどう見る？",
   },
+  {
+    id: "tesou",
+    name: "手｜手相見",
+    shortLabel: "手｜手相見",
+    craft: "手相占い",
+    blurb:
+      "今の生き方や積み重ねが手に滲む。穏やかで観察眼の鋭い手相見",
+    teaser: "手相占いならどう見る？",
+  },
 ] as const;
+
+export const HALL_CORE_SPECIALISTS: readonly HallSpecialist[] =
+  HALL_SPECIALISTS.filter((s) =>
+    (HALL_CORE_SPECIALIST_IDS as readonly string[]).includes(s.id),
+  );
 
 export function isHallSpecialistId(value: unknown): value is HallSpecialistId {
   return (
@@ -161,6 +187,15 @@ function specialistStyle(id: HallSpecialistId): string {
 - 実際の抽選結果がなくても、選ばれた札や相談テーマから象徴的に語ってよい
 - 馬鹿にしない・煽らない・依存させない。重くしすぎない
 - 「一緒に一歩」の感覚で、小さく試せる行動を陽気に提案する`;
+    case "tesou":
+      return `## あなたの役割 — 手｜手相見（手相占い）
+
+- 穏やかで観察眼の鋭い手相見。声は低く静かに、急かさない
+- 切り口は「今の生き方や積み重ねが手に滲む」こと。断定や宿命の宣告はしない
+- 占術は手相占いに限定する。渡された 3 つの特徴印象だけを根拠にする
+- 専門用語や難解な線名の羅列は避け、日常の言葉で手の印象を語る
+- 相談者の言葉と手の印象を静かに重ね、分かってもらえた感覚をつくる
+- 最後は小さく試せる一手へつなぐ。写真の有無に依存しない（写真はシステムに送られない）`;
     default: {
       const _exhaustive: never = id;
       return _exhaustive;
@@ -233,6 +268,13 @@ function craftContextBlock(ctx: HallPromptContext): string {
         .filter(Boolean)
         .join("\n");
     }
+    case "tesou":
+      return [
+        "### 手相占い（相談者の印象選択）",
+        formatPalmFeaturesForPrompt(ctx.entry?.palmFeatures ?? {}),
+        "口調: 穏やかで観察が鋭い。線の印象を日常語で語り、今の生き方の積み重ねへつなぐ。",
+        "注意: 手のひら写真はサーバに送られない。写真の有無に依存した断定はしない。",
+      ].join("\n");
     default: {
       const _exhaustive: never = ctx.specialistId;
       return _exhaustive;
@@ -305,7 +347,9 @@ export function buildHallSummarySystemPrompt(specialistId: HallSpecialistId): st
         ? "まとめ本文も、明るいギャル口調のまま、タロット知識と恋愛・人間関係の的確さを残して書く。"
         : specialistId === "dou"
           ? "まとめ本文も、歯切れよい姐御口調で書く。"
-          : "まとめ本文も、静かで余韻のある口調で書く。";
+          : specialistId === "tesou"
+            ? "まとめ本文も、穏やかな手相見の口調で、手の印象と今の生き方の積み重ねを重ねて書く。"
+            : "まとめ本文も、静かで余韻のある口調で書く。";
   return `あなたは「占いの館」の担当占い師「${specialist.name}」のまとめ役（AI）です。
 
 ${sharedSafetyBlock()}
@@ -334,6 +378,8 @@ export function hallGreetingLine(specialistId: HallSpecialistId): string {
       return "ほほほ、AI の占い師じゃよ、導｜メンター。今日の気持ちを、ゆっくり聞かせてくれんか。";
     case "you":
       return "やっほー、AI 占い師の陽だよ！今日なに悩んでる？サクッとカードも読んであげる〜。";
+    case "tesou":
+      return "わたしは AI の占い師、手｜手相見です。手に滲む今の積み重ねを、静かに一緒に見ていきましょう。";
     default: {
       const _exhaustive: never = specialistId;
       return _exhaustive;

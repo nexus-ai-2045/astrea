@@ -33,7 +33,11 @@ export default function NextVisitCards({
       <p className="text-sm text-[#d7c6aa]">
         中身はまだ秘密。気になる占い師を選んで、また館の入口へ。
       </p>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div
+        className={`grid gap-3 ${
+          others.length >= 4 ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"
+        }`}
+      >
         {others.map((s) => {
           const src = broken[s.id]
             ? HALL_PORTRAIT_FALLBACK

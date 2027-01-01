@@ -8,14 +8,15 @@ import {
 import { HALL_SPECIALIST_IDS } from "./hall-specialists";
 
 describe("館の立ち絵マッピング", () => {
-  it("4 キャラそれぞれに立ち絵パスがある", () => {
+  it("5 キャラそれぞれに立ち絵パスがある", () => {
     const entries = listHallPortraitEntries();
-    expect(entries).toHaveLength(4);
+    expect(entries).toHaveLength(5);
     expect(entries.map((e) => e.id)).toEqual([...HALL_SPECIALIST_IDS]);
     expect(getHallPortraitSrc("sei")).toBe("/images/astrea-full.webp");
     expect(getHallPortraitSrc("dou")).toBe("/images/hall/dou.webp");
     expect(getHallPortraitSrc("michi")).toBe("/images/hall/mentor-sage.jpg");
     expect(getHallPortraitSrc("you")).toBe("/images/hall/you.webp");
+    expect(getHallPortraitSrc("tesou")).toBe("/images/hall/tesou.svg");
   });
 
   it("不正な specialistId はフォールバックへ落ちる", () => {

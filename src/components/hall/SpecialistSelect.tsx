@@ -9,29 +9,36 @@ import {
 } from "@/lib/hall-portraits";
 import {
   HALL_SPECIALISTS,
+  type HallSpecialist,
   type HallSpecialistId,
 } from "@/lib/hall-specialists";
 
 type SpecialistSelectProps = {
   value: HallSpecialistId;
   onChange: (id: HallSpecialistId) => void;
+  specialists?: readonly HallSpecialist[];
 };
 
 export default function SpecialistSelect({
   value,
   onChange,
+  specialists = HALL_SPECIALISTS,
 }: SpecialistSelectProps) {
   const [broken, setBroken] = useState<Partial<Record<HallSpecialistId, boolean>>>(
     {},
   );
+  const cols =
+    specialists.length >= 5
+      ? "grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+      : "grid-cols-2 gap-3 sm:grid-cols-4";
 
   return (
     <div
       role="radiogroup"
       aria-label="担当の占い師"
-      className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+      className={`grid ${cols}`}
     >
-      {HALL_SPECIALISTS.map((s) => {
+      {specialists.map((s) => {
         const selected = value === s.id;
         const src = broken[s.id]
           ? HALL_PORTRAIT_FALLBACK

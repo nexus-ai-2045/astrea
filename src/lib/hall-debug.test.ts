@@ -22,6 +22,7 @@ function sampleSession(): HallPublicSession {
       tarotCardNumber: null,
       tarotCardName: null,
       lightChoices: {},
+      palmFeatures: {},
     },
     messages: [
       {
@@ -42,6 +43,7 @@ function sampleSession(): HallPublicSession {
       dou: 0,
       michi: 0,
       you: 0,
+      tesou: 0,
     },
     specialist: getHallSpecialist("sei"),
   };

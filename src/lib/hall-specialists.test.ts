@@ -12,22 +12,25 @@ import {
 } from "./hall-specialists";
 
 describe("館の専門キャラ", () => {
-  it("4 人（静・動・導・陽）が定義されている", () => {
-    expect(HALL_SPECIALISTS).toHaveLength(4);
+  it("5 人（静・動・導・陽・手）が定義されている", () => {
+    expect(HALL_SPECIALISTS).toHaveLength(5);
     expect(HALL_SPECIALISTS.map((s) => s.id)).toEqual([
       "sei",
       "dou",
       "michi",
       "you",
+      "tesou",
     ]);
   });
 
   it("id 判定と取得ができる", () => {
     expect(isHallSpecialistId("dou")).toBe(true);
+    expect(isHallSpecialistId("tesou")).toBe(true);
     expect(isHallSpecialistId("saju")).toBe(false);
     expect(isHallSpecialistId("nope")).toBe(false);
     expect(getHallSpecialist("sei").shortLabel).toContain("アストレア");
     expect(getHallSpecialist("you").craft).toBe("タロット占い");
+    expect(getHallSpecialist("tesou").craft).toBe("手相占い");
   });
 
   it("全キャラの system prompt に安全層と窓口番号が入る", () => {
@@ -69,6 +72,7 @@ describe("館の専門キャラ", () => {
         tarotCardNumber: null,
         tarotCardName: null,
         lightChoices: {},
+        palmFeatures: {},
       },
     });
     expect(seiPrompt).toContain("太陽星座:");
@@ -109,11 +113,32 @@ describe("館の専門キャラ", () => {
         tarotCardNumber: 0,
         tarotCardName: "愚者",
         lightChoices: {},
+        palmFeatures: {},
       },
     });
     expect(youPrompt).toContain("愚者");
     expect(youPrompt).toContain("タロット");
     expect(youPrompt).not.toContain("### 性格分析");
+
+    const tesouPrompt = buildHallSystemPrompt({
+      specialistId: "tesou",
+      topic: "生き方",
+      birthDate: "1990-05-15",
+      saju,
+      bigFive,
+      entry: {
+        birthTime: null,
+        tarotCardNumber: null,
+        tarotCardName: null,
+        lightChoices: {},
+        palmFeatures: { life: "clear", head: "curve", heart: "fine" },
+      },
+    });
+    expect(tesouPrompt).toContain("手相占い");
+    expect(tesouPrompt).toContain("くっきり");
+    expect(tesouPrompt).toContain("ゆるくカーブ");
+    expect(tesouPrompt).toContain("細やか");
+    expect(tesouPrompt).not.toContain("### タロット占い");
   });
 
   it("overrideSystemPrompt があればそれを優先する", () => {
@@ -136,11 +161,13 @@ describe("館の専門キャラ", () => {
     expect(prompt).toContain(CRISIS_RESOURCES[0].contact);
   });
 
-  it("導と陽の口調個性が出迎えとプロンプトに出る", () => {
+  it("導と陽と手の口調個性が出迎えとプロンプトに出る", () => {
     expect(hallGreetingLine("michi")).toMatch(/ほほほ/);
     expect(hallGreetingLine("you")).toMatch(/やっほー|陽/);
+    expect(hallGreetingLine("tesou")).toMatch(/手相見|積み重ね/);
     expect(getHallSpecialist("michi").blurb).toMatch(/魔法使い|ほほほ/);
     expect(getHallSpecialist("you").blurb).toMatch(/ギャル|ガチ勢|恋愛/);
+    expect(getHallSpecialist("tesou").blurb).toMatch(/手に滲む|手相見/);
 
     const michi = buildHallSystemPrompt({
       specialistId: "michi",
@@ -161,5 +188,6 @@ describe("館の専門キャラ", () => {
     expect(you).toMatch(/逆位置|恋愛経験|ギャル/);
     expect(buildHallSummarySystemPrompt("michi")).toMatch(/ほほほ/);
     expect(buildHallSummarySystemPrompt("you")).toMatch(/ギャル口調/);
+    expect(buildHallSummarySystemPrompt("tesou")).toMatch(/手相見|積み重ね/);
   });
 });

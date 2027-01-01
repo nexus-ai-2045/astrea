@@ -12,12 +12,13 @@ describe("館のお客さん向け文言", () => {
     expect(findHallUiJargon()).toEqual([]);
   });
 
-  it("占術ラベルが4人で分かれている", () => {
+  it("占術ラベルが5人で分かれている", () => {
     expect(HALL_SPECIALISTS.map((s) => s.craft)).toEqual([
       "西洋占星術（星読み）",
       "四柱推命・血液型占い",
       "性格分析（5つの気質）",
       "タロット占い",
+      "手相占い",
     ]);
   });
 

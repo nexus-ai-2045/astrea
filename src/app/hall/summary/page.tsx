@@ -12,6 +12,7 @@ import {
   getHallSpecialist,
   isHallSpecialistId,
 } from "@/lib/hall-specialists";
+import { describePalmFeaturesJa } from "@/lib/hall-palm";
 import { HALL_TRAIT_LABELS_SOFT } from "@/lib/hall-ui-copy";
 
 function HallSummaryInner() {
@@ -81,7 +82,7 @@ function HallSummaryInner() {
   const turnCount = session?.turnCountBySpecialist[shareSpecialistId] ?? 0;
 
   return (
-    <main className="hall-shell hall-shell--bg-warm min-h-screen text-[#f2e8d8]">
+    <main className="hall-shell hall-shell--bg-v3-booth min-h-screen text-[#f2e8d8]">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8 sm:px-6">
         <header className="hall-soft-rise space-y-2">
           <p className="text-xs tracking-[0.2em] text-[#cbb89a]">HALL SUMMARY</p>
@@ -112,7 +113,7 @@ function HallSummaryInner() {
               }}
             />
 
-            <section className="space-y-2 border border-[#d8c4a4]/25 bg-[#1f1915]/70 p-4 text-sm">
+            <section className="hall-panel-veil space-y-2 border border-[#d8c4a4]/25 p-4 text-sm">
               <p>テーマ: {session.topic}</p>
               <p>
                 担当: {specialist.shortLabel} ／ 占い: {specialist.craft}
@@ -132,9 +133,19 @@ function HallSummaryInner() {
                   ).join(" / ")}
                 </p>
               ) : null}
+              {shareSpecialistId === "tesou" ? (
+                <p>
+                  {(() => {
+                    const palm = describePalmFeaturesJa(
+                      session.entry.palmFeatures ?? {},
+                    );
+                    return `手の印象: 生命線 ${palm.life} ／ 頭脳線 ${palm.head} ／ 感情線 ${palm.heart}`;
+                  })()}
+                </p>
+              ) : null}
             </section>
 
-            <section className="space-y-3 border border-[#e8c48c]/30 bg-[#1f1915]/80 p-5">
+            <section className="hall-panel-veil space-y-3 border border-[#e8c48c]/30 p-5">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-lg text-[#f3e6d0]">
                   {specialist.shortLabel}のまとめ

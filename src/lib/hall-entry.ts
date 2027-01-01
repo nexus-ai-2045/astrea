@@ -16,7 +16,19 @@ import {
   isHallSpecialistId,
   type HallSpecialistId,
 } from "./hall-specialists";
+import {
+  HALL_PALM_FEATURE_QUESTIONS,
+  parsePalmFeatures,
+  type HallPalmFeatures,
+} from "./hall-palm";
 import { MAJOR_ARCANA, type TarotCard } from "./tarot";
+
+export {
+  HALL_PALM_FEATURE_QUESTIONS,
+  formatPalmFeaturesForPrompt,
+  parsePalmFeatures,
+  type HallPalmFeatures,
+} from "./hall-palm";
 
 export type HallLightChoice = {
   id: string;
@@ -73,6 +85,7 @@ export type HallEntryExtras = {
   tarotCardNumber: number | null;
   tarotCardName: string | null;
   lightChoices: Record<string, string>;
+  palmFeatures: HallPalmFeatures;
 };
 
 export type ParsedHallEntry = {
@@ -127,7 +140,10 @@ export function parseHallEntryPayload(
   payload: Record<string, unknown>,
 ): { ok: true; value: ParsedHallEntry } | { ok: false; error: string } {
   if (!isHallSpecialistId(payload.activeSpecialist)) {
-    return { ok: false, error: "activeSpecialist must be sei|dou|michi|you" };
+    return {
+      ok: false,
+      error: "activeSpecialist must be sei|dou|michi|you|tesou",
+    };
   }
   const specialistId = payload.activeSpecialist;
   const topic = parseTopic(payload.topic);
@@ -140,6 +156,7 @@ export function parseHallEntryPayload(
     tarotCardNumber: null,
     tarotCardName: null,
     lightChoices: {},
+    palmFeatures: {},
   };
 
   switch (specialistId) {
@@ -236,6 +253,26 @@ export function parseHallEntryPayload(
         },
       };
     }
+    case "tesou": {
+      const palmFeatures = parsePalmFeatures(payload.palmFeatures);
+      if (!palmFeatures) {
+        return {
+          ok: false,
+          error: `palmFeatures must answer all ${HALL_PALM_FEATURE_QUESTIONS.length} palm impression questions`,
+        };
+      }
+      return {
+        ok: true,
+        value: {
+          specialistId,
+          birthDate: "2000-01-01",
+          bloodType: "unknown",
+          topic,
+          bigFiveAnswers: neutralBigFiveAnswers(),
+          extras: { ...emptyExtras, palmFeatures },
+        },
+      };
+    }
     default: {
       const _exhaustive: never = specialistId;
       return _exhaustive;
@@ -249,6 +286,7 @@ export function parseEntryJson(raw: string | null | undefined): HallEntryExtras 
     tarotCardNumber: null,
     tarotCardName: null,
     lightChoices: {},
+    palmFeatures: {},
   };
   if (!raw) return fallback;
   try {
@@ -271,7 +309,24 @@ export function parseEntryJson(raw: string | null | undefined): HallEntryExtras 
         if (typeof v === "string") lightChoices[k] = v;
       }
     }
-    return { birthTime, tarotCardNumber, tarotCardName, lightChoices };
+    const palmParsed = parsePalmFeatures(parsed.palmFeatures);
+    const palmFeatures: HallPalmFeatures = palmParsed ?? {};
+    if (!palmParsed && typeof parsed.palmFeatures === "object" && parsed.palmFeatures) {
+      for (const [k, v] of Object.entries(
+        parsed.palmFeatures as Record<string, unknown>,
+      )) {
+        if (typeof v === "string") {
+          (palmFeatures as Record<string, string>)[k] = v;
+        }
+      }
+    }
+    return {
+      birthTime,
+      tarotCardNumber,
+      tarotCardName,
+      lightChoices,
+      palmFeatures,
+    };
   } catch {
     return fallback;
   }
