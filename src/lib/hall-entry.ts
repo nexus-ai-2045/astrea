@@ -88,6 +88,22 @@ export const HALL_ENTRY_TAROT_OPTIONS: readonly TarotCard[] = [
   MAJOR_ARCANA[19],
 ];
 
+export type HallSubDivinationKind =
+  | "tarot"
+  | "oracle"
+  | "iching"
+  | "rune"
+  | "numerology"
+  | "name"
+  | "zodiac_compat";
+
+export type HallSubDivination = {
+  kind: HallSubDivinationKind;
+  label: string;
+  summary: string;
+  detail?: string;
+};
+
 export type HallEntryExtras = {
   birthTime: string | null;
   /** 後方互換: 3 枚の先頭（今の空気） */
@@ -99,6 +115,8 @@ export type HallEntryExtras = {
   tarotDraws: HallTarotDraw[] | null;
   lightChoices: Record<string, string>;
   palmFeatures: HallPalmFeatures;
+  /** 7 往復目以降の 2 回目占術（サブ） */
+  subDivination: HallSubDivination | null;
 };
 
 export type ParsedHallEntry = {
@@ -172,6 +190,7 @@ export function parseHallEntryPayload(
     tarotDraws: null,
     lightChoices: {},
     palmFeatures: {},
+    subDivination: null,
   };
 
   switch (specialistId) {
@@ -312,6 +331,7 @@ export function parseEntryJson(raw: string | null | undefined): HallEntryExtras 
     tarotDraws: null,
     lightChoices: {},
     palmFeatures: {},
+    subDivination: null,
   };
   if (!raw) return fallback;
   try {
@@ -353,6 +373,41 @@ export function parseEntryJson(raw: string | null | undefined): HallEntryExtras 
         }
       }
     }
+    let subDivination: HallSubDivination | null = null;
+    const rawSub = parsed.subDivination;
+    if (
+      typeof rawSub === "object" &&
+      rawSub !== null &&
+      !Array.isArray(rawSub)
+    ) {
+      const o = rawSub as Record<string, unknown>;
+      const kind = o.kind;
+      const label = o.label;
+      const summary = o.summary;
+      const validKinds: HallSubDivinationKind[] = [
+        "tarot",
+        "oracle",
+        "iching",
+        "rune",
+        "numerology",
+        "name",
+        "zodiac_compat",
+      ];
+      if (
+        typeof kind === "string" &&
+        (validKinds as string[]).includes(kind) &&
+        typeof label === "string" &&
+        typeof summary === "string"
+      ) {
+        subDivination = {
+          kind: kind as HallSubDivinationKind,
+          label,
+          summary,
+          detail: typeof o.detail === "string" ? o.detail : undefined,
+        };
+      }
+    }
+
     return {
       birthTime,
       tarotCardNumber,
@@ -361,6 +416,7 @@ export function parseEntryJson(raw: string | null | undefined): HallEntryExtras 
       tarotDraws,
       lightChoices,
       palmFeatures,
+      subDivination,
     };
   } catch {
     return fallback;

@@ -1,9 +1,15 @@
 // 館 TTS サーバ側の優先判定。API キーはレスポンスに出さない。
 
-export type HallTtsServerMode = "local" | "gemini" | "web-speech-fallback";
+export type HallTtsServerMode =
+  | "local"
+  | "elevenlabs"
+  | "gemini"
+  | "edge"
+  | "web-speech-fallback";
 
 export type HallTtsEnv = {
   localTtsUrl?: string | null;
+  elevenlabsApiKey?: string | null;
   geminiApiKey?: string | null;
   geminiTtsModel?: string | null;
 };
@@ -12,9 +18,10 @@ export const DEFAULT_GEMINI_TTS_MODEL =
   "gemini-2.5-flash-preview-tts";
 
 export function resolveHallTtsMode(env: HallTtsEnv = readHallTtsEnv()): HallTtsServerMode {
-  if (env.localTtsUrl && env.localTtsUrl.trim()) return "local";
-  if (env.geminiApiKey && env.geminiApiKey.trim()) return "gemini";
-  return "web-speech-fallback";
+  if (env.localTtsUrl?.trim()) return "local";
+  if (env.elevenlabsApiKey?.trim()) return "elevenlabs";
+  if (env.geminiApiKey?.trim()) return "gemini";
+  return "edge";
 }
 
 export function readHallTtsEnv(
@@ -22,6 +29,7 @@ export function readHallTtsEnv(
 ): HallTtsEnv {
   return {
     localTtsUrl: source.LOCAL_TTS_URL ?? null,
+    elevenlabsApiKey: source.ELEVENLABS_API_KEY ?? null,
     geminiApiKey: source.GEMINI_API_KEY ?? null,
     geminiTtsModel: source.GEMINI_TTS_MODEL ?? null,
   };
@@ -37,8 +45,12 @@ export function assertNoSecretLeak(
   payload: string,
   env: HallTtsEnv = readHallTtsEnv(),
 ): boolean {
-  const key = env.geminiApiKey?.trim();
-  if (key && key.length >= 8 && payload.includes(key)) return false;
+  for (const key of [env.geminiApiKey, env.elevenlabsApiKey]) {
+    const trimmed = key?.trim();
+    if (trimmed && trimmed.length >= 8 && payload.includes(trimmed)) {
+      return false;
+    }
+  }
   return true;
 }
 
@@ -50,9 +62,10 @@ export type HallTtsJsonResponse =
     }
   | {
       spokenText: string;
-      provider: "local" | "gemini";
+      provider: "local" | "elevenlabs" | "gemini" | "edge";
       audioBase64: string;
       mimeType: string;
+      voiceName?: string;
     };
 
 export function buildWebSpeechFallbackResponse(

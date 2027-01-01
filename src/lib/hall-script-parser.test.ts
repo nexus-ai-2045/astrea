@@ -41,6 +41,18 @@ describe("parseHallScript (* のみト書き)", () => {
     ]);
   });
 
+  it("所作とセリフが交互でも厳密に分離する", () => {
+    const segments = parseHallScript(
+      "*蝋燭の火が揺れる* 静かに聞こえる？*会釈する* そのままでいい。",
+    );
+    expect(segments).toEqual([
+      { kind: "narration", text: "蝋燭の火が揺れる" },
+      { kind: "dialogue", text: "静かに聞こえる？" },
+      { kind: "narration", text: "会釈する" },
+      { kind: "dialogue", text: "そのままでいい。" },
+    ]);
+  });
+
   it("ト書きだけの文も扱う", () => {
     expect(parseHallScript("*静かに会釈する*")).toEqual([
       { kind: "narration", text: "静かに会釈する" },

@@ -86,7 +86,8 @@ export function defaultHighlightSlotForTurn(turn: number): HallTarotSlot | null 
   if (turn <= 1) return "air";
   if (turn === 2) return "air";
   if (turn === 3) return "hook";
-  if (turn === 4) return "key";
-  if (turn >= 5) return "key";
+  if (turn <= 5) return "key";
+  if (turn <= 8) return "hook";
+  if (turn >= 9) return "key";
   return null;
 }

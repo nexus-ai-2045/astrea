@@ -47,12 +47,12 @@ function pushSegment(
 ): void {
   const normalized = text.replace(/\s+/g, " ").trim();
   if (!normalized) return;
-  const last = segments[segments.length - 1];
-  if (last && last.kind === kind) {
-    last.text = `${last.text} ${normalized}`.trim();
-    return;
-  }
   segments.push({ kind, text: normalized });
+}
+
+/** タイプライター用: セグメントを順に連結した文字列（所作とセリフの境界は維持） */
+export function flattenHallScriptText(segments: HallScriptSegment[]): string {
+  return segments.map((s) => s.text).join("");
 }
 
 /** 画面／TTS 前の簡易点検（* が偶数か） */

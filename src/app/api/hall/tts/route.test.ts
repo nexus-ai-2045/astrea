@@ -11,6 +11,10 @@ vi.mock("@/lib/rate-limit", () => ({
     Response.json({ error: "rate limited" }, { status: 429 }),
 }));
 
+vi.mock("@/lib/hall/hall-edge-tts", () => ({
+  synthesizeHallEdgeTts: vi.fn(async () => null),
+}));
+
 vi.mock("@/lib/hall-tts-server", () => ({
   assertNoSecretLeak: () => true,
   buildWebSpeechFallbackResponse: (spokenText: string) => ({

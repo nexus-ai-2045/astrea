@@ -847,11 +847,11 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 .hall-adv-narration {
-  font-size: 0.72rem;
-  line-height: 1.55;
+  font-size: 0.8rem;
+  line-height: 1.65;
   letter-spacing: 0.03em;
   font-style: italic;
-  color: rgba(120, 104, 86, 0.78);
+  color: rgba(156, 144, 128, 0.88);
 }
 
 .hall-adv-dialogue {
@@ -922,10 +922,71 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 .hall-session-chat {
   flex: 0 0 auto;
-  max-height: min(42vh, 360px);
+  max-height: min(36vh, 300px);
   display: flex;
   flex-direction: column;
   min-height: 0;
+}
+
+.hall-chat-composer__icon {
+  min-height: 40px;
+  min-width: 40px;
+}
+
+.hall-chat-composer__send {
+  min-height: 40px;
+}
+
+.hall-typewriter-wrap {
+  min-height: 1.75em;
+}
+
+.hall-adv-ghost {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.hall-portrait-fade-in {
+  animation: hall-portrait-fade-in 0.48s ease-out both;
+}
+
+.hall-portrait-fade-out {
+  animation: hall-portrait-fade-out 0.48s ease-out both;
+}
+
+@keyframes hall-portrait-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes hall-portrait-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.hall-booth-prop__image {
+  opacity: 0.72;
+  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.45))
+    brightness(0.92);
+  mask-image: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.15) 12%,
+    black 40%,
+    black 100%
+  );
+}
+
+.hall-phase-pill {
+  margin-top: 2px;
 }
 
 .hall-session-messages {

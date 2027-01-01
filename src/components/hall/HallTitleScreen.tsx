@@ -1,18 +1,31 @@
 "use client";
 
+import { useState } from "react";
+import {
+  HALL_TITLE_BG_CLEAN,
+  HALL_TITLE_BG_FALLBACK,
+} from "@/lib/hall/hall-title-assets";
+
 type HallTitleScreenProps = {
   onEnter: () => void;
 };
 
 export default function HallTitleScreen({ onEnter }: HallTitleScreenProps) {
+  const [bgSrc, setBgSrc] = useState(HALL_TITLE_BG_CLEAN);
+
   return (
     <div className="hall-title-screen relative flex min-h-[100dvh] flex-col items-center justify-end overflow-hidden pb-[max(2rem,env(safe-area-inset-bottom))]">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/images/hall/title-screen.webp"
+        src={bgSrc}
         alt=""
         className="hall-title-screen__bg"
         aria-hidden="true"
+        onError={() => {
+          if (bgSrc !== HALL_TITLE_BG_FALLBACK) {
+            setBgSrc(HALL_TITLE_BG_FALLBACK);
+          }
+        }}
       />
       <div className="hall-title-screen__veil" aria-hidden="true" />
       <div className="hall-soft-rise relative z-10 mb-10 flex w-full max-w-lg flex-col items-center gap-6 px-6 text-center">

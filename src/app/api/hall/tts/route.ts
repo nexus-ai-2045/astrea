@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
-import { extractSpokenDialogue } from "@/lib/tts";
+import { synthesizeHallEdgeTts } from "@/lib/hall/hall-edge-tts";
+import { extractDialogueForTts } from "@/lib/hall-spoken-text";
 import {
   assertNoSecretLeak,
   buildWebSpeechFallbackResponse,
@@ -8,6 +9,7 @@ import {
   resolveHallTtsMode,
   type HallTtsJsonResponse,
 } from "@/lib/hall-tts-server";
+import { isHallSpecialistId, type HallSpecialistId } from "@/lib/hall-specialists";
 import {
   clientFingerprint,
   consumeRateLimit,
@@ -17,10 +19,8 @@ import { MAX_MESSAGE_CHARS } from "@/lib/validation";
 
 export const runtime = "nodejs";
 
-/** TTS は外部 API 課金があるため、チャットより厳しめに制限する */
 export const TTS_RATE_LIMIT = { limit: 20, windowSeconds: 600 };
 export const TTS_DAILY_PER_CLIENT = { limit: 80, windowSeconds: 86_400 };
-/** 読み上げ本文の上限（チャットと同程度だが、空は拒否） */
 export const TTS_MAX_TEXT_CHARS = Math.min(MAX_MESSAGE_CHARS, 2000);
 
 function badRequest(error: string): Response {
@@ -38,6 +38,11 @@ function safeJson(payload: HallTtsJsonResponse, status = 200): Response {
     status,
     headers: { "Content-Type": "application/json" },
   });
+}
+
+function parseSpecialistId(value: unknown): HallSpecialistId | null {
+  if (typeof value !== "string") return null;
+  return isHallSpecialistId(value) ? value : null;
 }
 
 async function synthesizeViaLocal(
@@ -76,6 +81,40 @@ async function synthesizeViaLocal(
       provider: "local",
       audioBase64: buf.toString("base64"),
       mimeType: contentType || "audio/mpeg",
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function synthesizeViaElevenLabs(
+  apiKey: string,
+  spokenText: string,
+): Promise<HallTtsJsonResponse | null> {
+  try {
+    const voiceId = "pNInz6obpgDQGcFmaJgB";
+    const res = await fetch(
+      `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "xi-api-key": apiKey,
+        },
+        body: JSON.stringify({
+          text: spokenText,
+          model_id: "eleven_multilingual_v2",
+        }),
+      },
+    );
+    if (!res.ok) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.byteLength === 0) return null;
+    return {
+      spokenText,
+      provider: "elevenlabs",
+      audioBase64: buf.toString("base64"),
+      mimeType: "audio/mpeg",
     };
   } catch {
     return null;
@@ -140,10 +179,6 @@ async function synthesizeViaGemini(
   }
 }
 
-/**
- * 本命 TTS 受け口。優先: LOCAL_TTS_URL → GEMINI_API_KEY → web-speech フォールバック。
- * 未ログインでも叩けるため、IP/セッション指紋のレート制限と入力上限で保護する。
- */
 export async function POST(request: NextRequest) {
   let body: unknown;
   try {
@@ -151,7 +186,11 @@ export async function POST(request: NextRequest) {
   } catch {
     return badRequest("invalid JSON body");
   }
-  const payload = (body ?? {}) as { text?: unknown; sessionId?: unknown };
+  const payload = (body ?? {}) as {
+    text?: unknown;
+    sessionId?: unknown;
+    specialistId?: unknown;
+  };
 
   if (typeof payload.text !== "string") {
     return badRequest("text must be a string");
@@ -199,7 +238,8 @@ export async function POST(request: NextRequest) {
   });
   if (!perSession.allowed) return tooManyRequests(perSession);
 
-  const spokenText = extractSpokenDialogue(rawText);
+  const spokenText = extractDialogueForTts(rawText);
+  const specialistId = parseSpecialistId(payload.specialistId);
   const env = readHallTtsEnv();
   const mode = resolveHallTtsMode(env);
 
@@ -212,10 +252,15 @@ export async function POST(request: NextRequest) {
     if (local) return safeJson(local);
   }
 
-  if (
-    (mode === "gemini" || mode === "local") &&
-    env.geminiApiKey?.trim()
-  ) {
+  if (env.elevenlabsApiKey?.trim()) {
+    const eleven = await synthesizeViaElevenLabs(
+      env.elevenlabsApiKey.trim(),
+      spokenText,
+    );
+    if (eleven) return safeJson(eleven);
+  }
+
+  if (env.geminiApiKey?.trim()) {
     const gemini = await synthesizeViaGemini(
       env.geminiApiKey.trim(),
       resolveGeminiTtsModel(env),
@@ -224,6 +269,16 @@ export async function POST(request: NextRequest) {
     if (gemini) return safeJson(gemini);
   }
 
-  // 未設定 / 上流失敗時はクライアント側 Web Speech へ
+  const edge = await synthesizeHallEdgeTts(spokenText, specialistId ?? "sei");
+  if (edge) {
+    return safeJson({
+      spokenText,
+      provider: "edge",
+      audioBase64: edge.audioBase64,
+      mimeType: edge.mimeType,
+      voiceName: edge.voiceName,
+    });
+  }
+
   return safeJson(buildWebSpeechFallbackResponse(spokenText), 200);
 }

@@ -448,6 +448,7 @@ export async function updateHallSession(
     messages?: HallMessage[];
     summaries?: Record<string, string>;
     integratedAdvice?: string | null;
+    entryJson?: string;
   },
 ): Promise<HallSessionRecord | null> {
   await ensureSchema();
@@ -462,6 +463,7 @@ export async function updateHallSession(
       patch.integratedAdvice === undefined
         ? current.integratedAdvice
         : patch.integratedAdvice,
+    entryJson: patch.entryJson ?? current.entryJson,
   };
 
   const db = getAdapter();
@@ -471,6 +473,7 @@ export async function updateHallSession(
          messages_json = ?,
          summaries_json = ?,
          integrated_advice = ?,
+         entry_json = ?,
          updated_at = datetime('now')
      WHERE id = ?`,
     [
@@ -478,6 +481,7 @@ export async function updateHallSession(
       JSON.stringify(next.messages),
       JSON.stringify(next.summaries),
       next.integratedAdvice,
+      next.entryJson,
       id,
     ],
   );

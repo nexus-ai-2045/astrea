@@ -51,8 +51,8 @@ describe("館の専門キャラ", () => {
     expect(isHallSpecialistId("saju")).toBe(false);
     expect(isHallSpecialistId("nope")).toBe(false);
     expect(getHallSpecialist("sei").shortLabel).toContain("アストレア");
-    expect(getHallSpecialist("you").craft).toBe("タロット占い");
-    expect(getHallSpecialist("tesou").craft).toBe("手相占い");
+    expect(getHallSpecialist("you").craft).toContain("タロット");
+    expect(getHallSpecialist("tesou").craft).toContain("手相");
   });
 
   it("全キャラの system prompt に安全層と窓口番号が入る", () => {
@@ -68,14 +68,14 @@ describe("館の専門キャラ", () => {
         bigFive,
       });
       expect(prompt).toMatch(/AI の占い師/);
-      expect(prompt).toMatch(/占いの演出を止める/);
-      expect(prompt).toMatch(/有料の鑑定やサービスへ誘導しない/);
+      expect(prompt).toMatch(/演出とト書きを止める|占いの演出/);
+      expect(prompt).toMatch(/有料鑑定や別サービスへ誘導しない/);
       expect(prompt).toMatch(/霊能力/);
       expect(prompt).toMatch(/罵倒/);
       expect(prompt).toContain(s.craft);
-      expect(prompt).toMatch(/往復ごとの役割|5 往復目/);
+      expect(prompt).toMatch(/10分セッション|フェーズ/);
       expect(prompt).toMatch(/答え先出し|持ち帰り/);
-      expect(prompt).toMatch(/半角アスタリスク|\*カード/);
+      expect(prompt).toMatch(/半角 `\*…\*`|所作・環境/);
       expect(prompt).not.toMatch(/必ず開かれた問いかけで終わる/);
       for (const r of CRISIS_RESOURCES) {
         expect(prompt).toContain(`${r.name}: ${r.contact}`);
@@ -86,7 +86,8 @@ describe("館の専門キャラ", () => {
   it("user prompt に往復番号を注入し、他ブース履歴を絞る", () => {
     const prompt = buildHallUserPrompt({
       specialistId: "you",
-      turn: 5,
+      turn: 10,
+      targetTurns: 10,
       message: "うん、メモにする",
       history: [
         { role: "user", content: "好きな人に連絡したい", specialistId: "sei" },
@@ -95,11 +96,11 @@ describe("館の専門キャラ", () => {
         { role: "assistant", content: "愚者だね", specialistId: "you" },
       ],
     });
-    expect(prompt).toMatch(/いまの往復: 5 \/ 5/);
-    expect(prompt).toMatch(/持ち帰り 1 つ/);
+    expect(prompt).toMatch(/いまの往復: 10 \/ 10/);
+    expect(prompt).toMatch(/最終ターン|処方箋/);
     expect(prompt).toContain("カード見て");
     expect(prompt).not.toContain("星座の話");
-    expect(prompt).toMatch(/共通ルールの順番/);
+    expect(prompt).toMatch(/定跡/);
     expect(prompt).not.toMatch(/短く返答してください/);
   });
 
@@ -121,6 +122,7 @@ describe("館の専門キャラ", () => {
         tarotDraws: null,
         lightChoices: {},
         palmFeatures: {},
+        subDivination: null,
       },
     });
     expect(seiPrompt).toContain("太陽星座:");
@@ -147,6 +149,7 @@ describe("館の専門キャラ", () => {
       saju,
       bigFive,
     });
+    expect(michiPrompt).toContain("誕生数");
     expect(michiPrompt).toContain("開放性:");
     expect(michiPrompt).not.toContain("### タロット占い");
 
@@ -164,6 +167,7 @@ describe("館の専門キャラ", () => {
         tarotDraws: threeDraws,
         lightChoices: {},
         palmFeatures: {},
+        subDivination: null,
       },
     });
     expect(youPrompt).toContain("愚者");
@@ -187,6 +191,7 @@ describe("館の専門キャラ", () => {
         tarotDraws: null,
         lightChoices: {},
         palmFeatures: { life: "clear", head: "curve", heart: "fine" },
+        subDivination: null,
       },
     });
     expect(tesouPrompt).toContain("手相占い");
@@ -210,7 +215,8 @@ describe("館の専門キャラ", () => {
 
   it("まとめ用 prompt にも安全層がある", () => {
     const prompt = buildHallSummarySystemPrompt("dou");
-    expect(prompt).toMatch(/核心の一言/);
+    expect(prompt).toMatch(/【占いの定跡】/);
+    expect(prompt).not.toMatch(/寄り添い／核心の一言/);
     expect(prompt).toMatch(/AI の占い師/);
     expect(prompt).toContain("動｜新宿の母");
     expect(prompt).toContain(CRISIS_RESOURCES[0].contact);
@@ -222,8 +228,10 @@ describe("館の専門キャラ", () => {
     expect(hallGreetingLine("tesou")).toMatch(/手相見|積み重ね/);
     for (const id of ["sei", "dou", "michi", "you", "tesou"] as const) {
       expect(hallGreetingLine(id)).toMatch(/\*[^*]+\*/);
+      expect(hallGreetingLine(id)).toMatch(/占いたい/);
       expect(hallGreetingLine(id)).not.toMatch(/（.+）/);
     }
+    expect(hallGreetingLine("michi")).not.toMatch(/ほほえとむ/);
     expect(getHallSpecialist("michi").blurb).toMatch(/魔法使い|ほほほ/);
     expect(getHallSpecialist("you").blurb).toMatch(/ギャル|ガチ勢|恋愛/);
     expect(getHallSpecialist("tesou").blurb).toMatch(/手に滲む|手相見/);

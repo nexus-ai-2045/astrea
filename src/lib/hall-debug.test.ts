@@ -25,6 +25,7 @@ function sampleSession(): HallPublicSession {
       tarotDraws: null,
       lightChoices: {},
       palmFeatures: {},
+      subDivination: null,
     },
     messages: [
       {
@@ -52,10 +53,10 @@ function sampleSession(): HallPublicSession {
 }
 
 describe("館デバッグ往復ジャンプ", () => {
-  it("1〜5 に丸める", () => {
+  it("1〜10 に丸める", () => {
     expect(clampDebugTurnJump(0)).toBe(1);
     expect(clampDebugTurnJump(3.9)).toBe(3);
-    expect(clampDebugTurnJump(99)).toBe(5);
+    expect(clampDebugTurnJump(99)).toBe(10);
   });
 
   it("担当キャラの往復だけを差し替える", () => {

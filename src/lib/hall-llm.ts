@@ -62,7 +62,12 @@ function detectSpecialistId(
 
 function clampFallbackTurn(turn?: number): number {
   if (!Number.isFinite(turn) || turn == null || turn < 1) return 1;
-  return Math.min(5, Math.floor(turn));
+  const t = Math.floor(turn);
+  if (t >= 9) return 5;
+  if (t >= 7) return 4;
+  if (t >= 4) return 3;
+  if (t >= 2) return 2;
+  return 1;
 }
 
 function buildTesouFallbackArc(options: {
@@ -72,9 +77,8 @@ function buildTesouFallbackArc(options: {
 }): string {
   const topic = options.topic || "いまのお悩み";
   const palm = describePalmFeaturesJa(options.entry?.palmFeatures ?? {});
-  const turn = clampFallbackTurn(options.turn);
 
-  switch (turn) {
+  switch (options.turn) {
     case 1:
       return `*手のひらを上向けて示す* 今日は「${topic}」、これを一緒に見ていく感じで合ってる？ 結論から言うとね、急いで答えを出すより、自分のペースを取り戻すことが先だと読めます。あなたが選んだ生命線は「${palm.life}」、頭脳線は「${palm.head}」、感情線は「${palm.heart}」。生命線はもともと生き方のペースを表すと言われます。どこが一番引っかかった？`;
     case 2:

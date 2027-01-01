@@ -60,8 +60,17 @@ export function resolveDialoguePhase(
 ): HallDialoguePhase {
   const turns = clampHallTurn(turnCount);
   if (turns <= 0) return HALL_DIALOGUE_PHASES[0];
-  const index = Math.min(turns, HALL_TARGET_TURNS) - 1;
-  return HALL_DIALOGUE_PHASES[index] ?? HALL_DIALOGUE_PHASES[0];
+  const slot = Math.min(
+    HALL_DIALOGUE_PHASES.length,
+    Math.max(
+      1,
+      Math.ceil(
+        (Math.min(turns, HALL_TARGET_TURNS) / HALL_TARGET_TURNS) *
+          HALL_DIALOGUE_PHASES.length,
+      ),
+    ),
+  );
+  return HALL_DIALOGUE_PHASES[slot - 1] ?? HALL_DIALOGUE_PHASES[0];
 }
 
 export function nextDialoguePhase(
@@ -69,7 +78,7 @@ export function nextDialoguePhase(
 ): HallDialoguePhase | null {
   const turns = clampHallTurn(turnCount);
   if (turns >= HALL_TARGET_TURNS) return null;
-  return HALL_DIALOGUE_PHASES[turns] ?? null;
+  return resolveDialoguePhase(turns + 1);
 }
 
 export function isDialogueArcComplete(turnCount: number): boolean {

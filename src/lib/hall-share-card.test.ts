@@ -47,10 +47,10 @@ describe("サマリーシェアカード", () => {
 
     expect(card.portraitSrc).toBe("/images/hall/you.webp");
     expect(card.specialistLabel).toContain("陽");
-    expect(card.craft).toBe("タロット占い");
+    expect(card.craft).toBe("タロット・オラクル");
     expect(card.coreLine).toContain("明るさは逃げではなく選択です");
     expect(card.shareText).toContain("人間関係");
-    expect(card.shareText).toContain("タロット占い");
+    expect(card.shareText).toContain("タロット・オラクル");
     expect(card.shareText).not.toContain("4キャラ見立て");
     expect(card.shareText).not.toMatch(/コールドリーディング|ビッグファイブ|ラポール/);
   });

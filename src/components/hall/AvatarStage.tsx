@@ -16,6 +16,8 @@ import {
   getHallPortraitTone,
   HALL_PORTRAIT_FALLBACK,
 } from "@/lib/hall-portraits";
+import { resolveHallPortraitForExpression } from "@/lib/hall/hall-portrait-expressions";
+import type { HallExpressionSlot } from "@/lib/hall/sessionPhases";
 import type { HallSpecialistId } from "@/lib/hall-specialists";
 
 export type AvatarMode = "standing" | "live2d";
@@ -32,6 +34,7 @@ type AvatarStageProps = {
   motionSettings?: HallMotionSettings;
   /** ADV 全画面レイアウト向けに枠を広げる */
   immersive?: boolean;
+  expressionSlot?: HallExpressionSlot;
 };
 
 export default function AvatarStage({
@@ -44,15 +47,18 @@ export default function AvatarStage({
   isSpeaking = false,
   motionSettings = { enabled: true },
   immersive = false,
+  expressionSlot = "neutral",
 }: AvatarStageProps) {
   const [portraitIndex, setPortraitIndex] = useState(0);
+  const [fadeFrom, setFadeFrom] = useState<string | null>(null);
   const [reduceMotion, setReduceMotion] = useState(false);
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
   const stageRef = useRef<HTMLElement | null>(null);
+  const prevPortraitSrcRef = useRef<string | null>(null);
 
   useEffect(() => {
     setPortraitIndex(0);
-  }, [specialistId]);
+  }, [specialistId, expressionSlot]);
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
@@ -65,13 +71,32 @@ export default function AvatarStage({
 
   const tone = getHallPortraitTone(specialistId);
   const candidates = getHallPortraitSrcCandidates(specialistId);
+  const expressionSrc = resolveHallPortraitForExpression(
+    specialistId,
+    expressionSlot,
+  );
   const src =
-    candidates[Math.min(portraitIndex, candidates.length - 1)] ??
-    HALL_PORTRAIT_FALLBACK;
+    portraitIndex === 0
+      ? expressionSrc
+      : (candidates[Math.min(portraitIndex, candidates.length - 1)] ??
+        HALL_PORTRAIT_FALLBACK);
+
   const frameClass = immersive
     ? "relative mx-auto h-full w-full max-w-[480px]"
     : hallPortraitFrameClassName(portraitSize);
   const motionOn = motionSettings.enabled && !reduceMotion;
+
+  useEffect(() => {
+    const prev = prevPortraitSrcRef.current;
+    if (prev && prev !== src && motionOn) {
+      setFadeFrom(prev);
+      const t = window.setTimeout(() => setFadeFrom(null), 480);
+      prevPortraitSrcRef.current = src;
+      return () => window.clearTimeout(t);
+    }
+    prevPortraitSrcRef.current = src;
+    return undefined;
+  }, [src, motionOn]);
   const motionClass = hallMotionClassName(
     { enabled: motionOn },
     { isSpeaking },
@@ -117,13 +142,23 @@ export default function AvatarStage({
             }
           >
             <div className="hall-breath absolute inset-0">
+              {fadeFrom && fadeFrom !== src ? (
+                <Image
+                  src={fadeFrom}
+                  alt=""
+                  aria-hidden
+                  fill
+                  sizes="(max-width:640px) 92vw, 720px"
+                  className={`hall-portrait hall-portrait--${tone} hall-portrait-fade-out object-cover object-top`}
+                />
+              ) : null}
               <Image
-                key={`${specialistId}-${src}`}
+                key={`${specialistId}-${src}-${expressionSlot}`}
                 src={src}
                 alt={`${name}の立ち絵`}
                 fill
                 sizes="(max-width:640px) 92vw, 720px"
-                className={`hall-portrait hall-portrait--${tone} object-cover object-top`}
+                className={`hall-portrait hall-portrait--${tone} hall-portrait-fade-in object-cover object-top`}
                 priority
                 onError={() =>
                   setPortraitIndex((i) =>

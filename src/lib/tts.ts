@@ -1,26 +1,19 @@
 // 差し替え可能な TTS 抽象。
 // 優先: POST /api/hall/tts（LOCAL_TTS_URL / Gemini）→ 未設定時のみ Web Speech。
 
-import { parseHallScript } from "./hall-script-parser";
+import { extractDialogueForTts } from "./hall-spoken-text";
 
 /** ト書き・装飾を除き、セリフだけを自然な読み上げ文にする */
 export function extractSpokenDialogue(text: string): string {
-  const segments = parseHallScript(text ?? "");
-  const spoken = segments
-    .filter((s) => s.kind === "dialogue")
-    .map((s) => s.text)
-    .join(" ")
-    .replace(/[「」『』【】\[\]<>]/g, " ")
-    .replace(/[*_~`#]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  return spoken;
+  return extractDialogueForTts(text ?? "");
 }
 
 export type TtsSpeakOptions = {
   lang?: string;
   rate?: number;
   pitch?: number;
+  specialistId?: string;
+  sessionId?: string;
   onStart?: () => void;
   onEnd?: () => void;
   onError?: (error: Error) => void;
@@ -139,7 +132,11 @@ export class HallApiTtsProvider implements TtsProvider {
       const res = await fetch("/api/hall/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
+        body: JSON.stringify({
+          text,
+          specialistId: options.specialistId,
+          sessionId: options.sessionId,
+        }),
       });
       if (res.ok) {
         const data = (await res.json()) as HallTtsApiResponse;

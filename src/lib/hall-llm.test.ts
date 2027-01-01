@@ -42,6 +42,7 @@ describe("館のフォールバック応答", () => {
             tarotDraws: threeDraws,
             lightChoices: {},
             palmFeatures: { life: "clear", head: "curve", heart: "up" },
+            subDivination: null,
           },
         }),
       ]),
@@ -67,14 +68,14 @@ describe("館のフォールバック応答", () => {
     expect(set.size).toBe(5);
   });
 
-  it("5往復目フォールバックは持ち帰りと区切り確認で終わる", () => {
+  it("最終往復フォールバックは持ち帰りと区切り確認で終わる", () => {
     for (const id of HALL_SPECIALIST_IDS) {
       const reply = buildHallFallbackReply({
         specialistId: id,
         topic: "人間関係",
         bloodType: "A",
         dayPillarLabel: "壬戌",
-        turn: 5,
+        turn: 10,
         entry: {
           birthTime: null,
           tarotCardNumber: 0,
@@ -83,6 +84,7 @@ describe("館のフォールバック応答", () => {
           tarotDraws: threeDraws,
           lightChoices: {},
           palmFeatures: { life: "clear", head: "curve", heart: "up" },
+          subDivination: null,
         },
       });
       expect(reply).toMatch(/持ち帰るなら|持ち帰り/);
@@ -91,7 +93,7 @@ describe("館のフォールバック応答", () => {
     }
   });
 
-  it("手相フォールバックは 5 往復で特徴を織り込む", () => {
+  it("手相フォールバックはフェーズごとに特徴を織り込む", () => {
     const entry = {
       birthTime: null,
       tarotCardNumber: null,
@@ -100,8 +102,9 @@ describe("館のフォールバック応答", () => {
       tarotDraws: null,
       lightChoices: {},
       palmFeatures: { life: "soft", head: "long", heart: "fine" },
+      subDivination: null,
     };
-    const turns = [1, 2, 3, 4, 5].map((turn) =>
+    const turns = [1, 2, 4, 7, 10].map((turn) =>
       buildHallFallbackReply({
         specialistId: "tesou",
         topic: "生き方",
@@ -112,7 +115,7 @@ describe("館のフォールバック応答", () => {
 
     expect(turns[0]).toMatch(/やわらかめ|長め|細やか/);
     expect(turns[1]).toMatch(/やわらかめ|生き方/);
-    expect(turns[2]).toMatch(/長め|細やか/);
+    expect(turns[2]).toMatch(/長め|細やか|頭脳線|感情線/);
     expect(turns[3]).toMatch(/しっくり|メモ|深呼吸/);
     expect(turns[4]).toMatch(/持ち帰るなら|大丈夫/);
     expect(new Set(turns).size).toBe(5);

@@ -8,7 +8,12 @@ import {
   resolveHallTtsMode,
 } from "./hall-tts-server";
 
-const ENV_KEYS = ["LOCAL_TTS_URL", "GEMINI_API_KEY", "GEMINI_TTS_MODEL"] as const;
+const ENV_KEYS = [
+  "LOCAL_TTS_URL",
+  "ELEVENLABS_API_KEY",
+  "GEMINI_API_KEY",
+  "GEMINI_TTS_MODEL",
+] as const;
 let envSnapshot: Record<string, string | undefined> = {};
 
 beforeEach(() => {
@@ -31,15 +36,24 @@ describe("館 TTS サーバ優先判定", () => {
     expect(
       resolveHallTtsMode({
         localTtsUrl: "http://127.0.0.1:8080/tts",
+        elevenlabsApiKey: "el",
         geminiApiKey: "secret",
       }),
     ).toBe("local");
   });
 
+  it("ElevenLabs キーがあれば elevenlabs モード", () => {
+    expect(
+      resolveHallTtsMode({
+        elevenlabsApiKey: "el-key",
+        geminiApiKey: "secret",
+      }),
+    ).toBe("elevenlabs");
+  });
+
   it("Gemini キーがあれば gemini モード", () => {
     expect(
       resolveHallTtsMode({
-        localTtsUrl: null,
         geminiApiKey: "secret",
         geminiTtsModel: "custom-model",
       }),
@@ -53,8 +67,8 @@ describe("館 TTS サーバ優先判定", () => {
     expect(resolveGeminiTtsModel({})).toBe(DEFAULT_GEMINI_TTS_MODEL);
   });
 
-  it("未設定なら web-speech フォールバック", () => {
-    expect(resolveHallTtsMode({})).toBe("web-speech-fallback");
+  it("キー未設定なら edge がデフォルト経路", () => {
+    expect(resolveHallTtsMode({})).toBe("edge");
     const res = buildWebSpeechFallbackResponse("今夜の一歩");
     expect(res).toEqual({
       fallback: "web-speech",
@@ -64,7 +78,7 @@ describe("館 TTS サーバ優先判定", () => {
   });
 
   it("レスポンスへ API キーを混ぜない", () => {
-    const env = { geminiApiKey: "super-secret-key-xyz" };
+    const env = { geminiApiKey: "super-secret-key-xyz", elevenlabsApiKey: "el-secret" };
     expect(assertNoSecretLeak("ok body", env)).toBe(true);
     expect(assertNoSecretLeak("leak super-secret-key-xyz here", env)).toBe(
       false,

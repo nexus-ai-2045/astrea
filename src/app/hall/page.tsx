@@ -12,7 +12,10 @@ import {
   type FormEvent,
 } from "react";
 import AvatarStage, { type AvatarMode } from "@/components/hall/AvatarStage";
+import HallBoothProp from "@/components/hall/HallBoothProp";
 import HallAdvMessage from "@/components/hall/HallAdvMessage";
+import HallChatComposer from "@/components/hall/HallChatComposer";
+import HallPhasePill from "@/components/hall/HallPhasePill";
 import CurtainTransition from "@/components/hall/CurtainTransition";
 import HallAtmosphere from "@/components/hall/HallAtmosphere";
 import HallExperienceControls from "@/components/hall/HallExperienceControls";
@@ -75,6 +78,13 @@ import {
   writeHallExperiencePrefs,
 } from "@/lib/hall/hall-experience-prefs";
 import { usePrefersReducedMotion } from "@/lib/hall/use-prefers-reduced-motion";
+import { useHallChatScroll } from "@/lib/hall/use-hall-chat-scroll";
+import { canUndoHallTurn } from "@/lib/hall/hall-undo-turn";
+import { resolveHallExpressionSlot } from "@/lib/hall/hall-portrait-expressions";
+import {
+  hallTargetTurns,
+  resolveHallConsultationPhase,
+} from "@/lib/hall/sessionPhases";
 import { getDefaultTtsProvider } from "@/lib/tts";
 
 type EntryForm = {
@@ -144,8 +154,7 @@ function HallPageInner() {
   const lastSpokenRef = useRef<string | null>(null);
   const ttsRef = useRef(getDefaultTtsProvider());
   const micSessionRef = useRef<ReturnType<typeof createSpeechInputSession>>(null);
-  const chatScrollRef = useRef<HTMLDivElement | null>(null);
-  const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const chatAbortRef = useRef<AbortController | null>(null);
   const micDraftRef = useRef("");
   const curtainDoneRef = useRef<(() => void) | null>(null);
   const readingChimePlayedRef = useRef(false);
@@ -400,15 +409,20 @@ function HallPageInner() {
 
   const sendChat = async () => {
     if (!session || !input.trim() || busy || readingComplete) return;
+    chatAbortRef.current?.abort();
+    const controller = new AbortController();
+    chatAbortRef.current = controller;
     setBusy(true);
     setError(null);
+    const messageText = input.trim();
     try {
       const res = await fetch("/api/hall/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           sessionId: session.id,
-          message: input.trim(),
+          message: messageText,
           specialistId: activeSpecialist,
           overrideSystemPrompt: overrideSystemPrompt.trim() || undefined,
         }),
@@ -417,13 +431,47 @@ function HallPageInner() {
       if (!res.ok) throw new Error(data.error || "chat failed");
       setSession(data.session);
       setInput("");
+      lastSpokenRef.current = null;
       setDebugSnapshot({
         llmRoute: data.llmRoute,
         latencyMs: data.latencyMs,
         usedPrompt: data.usedPrompt,
       });
     } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return;
       setError(e instanceof Error ? e.message : "chat failed");
+    } finally {
+      if (chatAbortRef.current === controller) {
+        chatAbortRef.current = null;
+      }
+      setBusy(false);
+    }
+  };
+
+  const undoLastTurn = async () => {
+    if (!session || busy) return;
+    chatAbortRef.current?.abort();
+    chatAbortRef.current = null;
+    ttsRef.current.stop();
+    setIsSpeaking(false);
+    lastSpokenRef.current = null;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/hall/undo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionId: session.id,
+          specialistId: activeSpecialist,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "undo failed");
+      setSession(data.session);
+      setInput(data.restoredUserText ?? "");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "undo failed");
     } finally {
       setBusy(false);
     }
@@ -465,6 +513,8 @@ function HallPageInner() {
     let cancelled = false;
     void ttsRef.current
       .speak(latestAssistantText, {
+        specialistId: activeSpecialist,
+        sessionId: session.id,
         onStart: () => {
           if (!cancelled) setIsSpeaking(true);
         },
@@ -483,7 +533,7 @@ function HallPageInner() {
       ttsRef.current.stop();
       setIsSpeaking(false);
     };
-  }, [latestAssistantText, ttsEnabled, ttsSupported, session]);
+  }, [latestAssistantText, ttsEnabled, ttsSupported, session, activeSpecialist]);
 
   const replayLatestLine = () => {
     if (!ttsSupported) return;
@@ -543,16 +593,30 @@ function HallPageInner() {
     sessionMic.start();
   };
 
-  useEffect(() => {
-    if (!session) return;
-    const end = chatEndRef.current;
-    const box = chatScrollRef.current;
-    if (end) {
-      end.scrollIntoView({ behavior: "smooth", block: "end" });
-    } else if (box) {
-      box.scrollTop = box.scrollHeight;
-    }
-  }, [session, visibleMessages.length, busy, latestAssistantText]);
+  const targetTurns = hallTargetTurns();
+  const consultationPhase = resolveHallConsultationPhase({
+    turnCount,
+    targetTurns,
+    readingComplete: Boolean(readingComplete),
+  });
+  const expressionSlot = resolveHallExpressionSlot({
+    specialistId: activeSpecialist,
+    phaseId: consultationPhase.id,
+    latestAssistantText,
+  });
+  const undoVisible = canUndoHallTurn({
+    session,
+    specialistId: activeSpecialist,
+    busy: false,
+  });
+  const { scrollRef: chatScrollRef, endRef: chatEndRef, onScroll: onChatScroll } =
+    useHallChatScroll([
+      session?.id,
+      visibleMessages.length,
+      busy,
+      latestAssistantText,
+      latestAssistantIndex,
+    ]);
 
   const rosterCopy =
     rosterMode === "five"
@@ -847,6 +911,11 @@ function HallPageInner() {
                 <p className="truncate text-[11px] text-[#e8c48c]">
                   {specialist.craft} ／ テーマ: {session.topic}
                 </p>
+                <HallPhasePill
+                  turnCount={turnCount}
+                  targetTurns={targetTurns}
+                  readingComplete={Boolean(readingComplete)}
+                />
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {debugEnabled ? (
@@ -898,8 +967,10 @@ function HallPageInner() {
                   onModeChange={debugEnabled ? setAvatarMode : undefined}
                   isSpeaking={isSpeaking}
                   motionSettings={effectiveMotionSettings}
+                  expressionSlot={expressionSlot}
                   immersive
                 />
+                <HallBoothProp specialistId={activeSpecialist} />
                 {activeSpecialist === "you" &&
                 session.entry?.tarotDraws &&
                 session.entry.tarotDraws.length === 3 ? (
@@ -913,13 +984,11 @@ function HallPageInner() {
                 ) : null}
               </div>
 
-              <section className="hall-adv-textbox hall-session-chat relative z-10 px-3 py-3 sm:px-4">
-                <p className="mb-2 text-[11px] tracking-[0.16em] text-[#cbb89a]">
-                  AI 占い師 ／ {specialist.shortLabel}
-                </p>
+              <section className="hall-adv-textbox hall-session-chat relative z-10 px-3 py-2 sm:px-3">
                 <div
                   ref={chatScrollRef}
-                  className="hall-session-messages space-y-3 pr-1"
+                  onScroll={onChatScroll}
+                  className="hall-session-messages space-y-3.5 px-0.5 pr-1"
                 >
                   {visibleMessages.length === 0 ? (
                     typewriterAnimate && !busy ? (
@@ -943,12 +1012,11 @@ function HallPageInner() {
                         !busy
                       ) {
                         return (
-                          <div
+                          <TypewriterDialogue
                             key={`${m.role}-${i}`}
-                            className="mr-auto max-w-[94%]"
-                          >
-                            <TypewriterDialogue content={m.content} animate />
-                          </div>
+                            content={m.content}
+                            animate
+                          />
                         );
                       }
                       return (
@@ -997,43 +1065,18 @@ function HallPageInner() {
                     ) : null}
                   </div>
                 ) : (
-                  <div className="mt-3 flex gap-2 border-t border-[#d8c4a4]/15 pt-3">
-                    {micSupported ? (
-                      <button
-                        type="button"
-                        aria-label="音声入力"
-                        className={`hall-btn border px-3 text-sm ${
-                          listening
-                            ? "border-[#e8c48c] bg-[#e8c48c]/20 text-[#f7edd8]"
-                            : "border-[#6f5b45] text-[#cbb89a]"
-                        }`}
-                        onClick={toggleMic}
-                      >
-                        {listening ? "聴取中" : "マイク"}
-                      </button>
-                    ) : null}
-                    <textarea
-                      value={input}
-                      onChange={(e) => setInput(e.target.value)}
-                      rows={2}
-                      placeholder="いまの気持ちや相談を書く"
-                      className="min-h-[44px] flex-1 border border-[#6f5b45] bg-[#120e0c]/80 px-3 py-2 text-sm"
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                          e.preventDefault();
-                          void sendChat();
-                        }
-                      }}
-                    />
-                    <button
-                      type="button"
-                      disabled={busy || !input.trim()}
-                      onClick={() => void sendChat()}
-                      className="hall-btn bg-[#e8c48c] px-4 text-sm text-[#1b1410]"
-                    >
-                      {busy ? "送信中…" : "送る"}
-                    </button>
-                  </div>
+                  <HallChatComposer
+                    value={input}
+                    onChange={setInput}
+                    onSend={() => void sendChat()}
+                    busy={busy}
+                    listening={listening}
+                    micSupported={micSupported}
+                    onToggleMic={toggleMic}
+                    undoVisible={undoVisible || busy}
+                    undoDisabled={!undoVisible}
+                    onUndo={() => void undoLastTurn()}
+                  />
                 )}
               </section>
             </div>

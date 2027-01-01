@@ -1,5 +1,6 @@
 "use client";
 
+import HallAdvScriptView from "@/components/hall/HallAdvScriptView";
 import { parseHallScript } from "@/lib/hall-script-parser";
 
 type HallAdvMessageProps = {
@@ -7,13 +8,10 @@ type HallAdvMessageProps = {
   role: "assistant" | "user";
 };
 
-/**
- * ZETA 風 ADV テキスト: ト書きは控えめ、セリフはくっきり描き分ける。
- */
 export default function HallAdvMessage({ content, role }: HallAdvMessageProps) {
   if (role === "user") {
     return (
-      <div className="ml-auto max-w-[88%] bg-[#e8c48c]/15 px-3 py-2 text-sm leading-relaxed text-[#f7edd8]">
+      <div className="ml-auto max-w-[88%] bg-[#e8c48c]/15 px-3 py-2 text-[15px] leading-[1.75] text-[#f7edd8]">
         {content}
       </div>
     );
@@ -22,25 +20,13 @@ export default function HallAdvMessage({ content, role }: HallAdvMessageProps) {
   const segments = parseHallScript(content);
   if (segments.length === 0) {
     return (
-      <div className="mr-auto max-w-[94%] text-sm leading-relaxed text-[#efe4d2]">
+      <div className="mr-auto max-w-[94%] text-[15px] leading-[1.75] text-[#efe4d2]">
         {content}
       </div>
     );
   }
 
   return (
-    <div className="hall-adv-line mr-auto max-w-[94%] space-y-1.5">
-      {segments.map((segment, index) =>
-        segment.kind === "narration" ? (
-          <p key={`n-${index}`} className="hall-adv-narration">
-            {segment.text}
-          </p>
-        ) : (
-          <p key={`d-${index}`} className="hall-adv-dialogue">
-            {segment.text}
-          </p>
-        ),
-      )}
-    </div>
+    <HallAdvScriptView content={content} className="mr-auto max-w-[94%]" />
   );
 }

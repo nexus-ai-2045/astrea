@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 import { getHallSession, updateHallSession } from "@/lib/db";
-import { parseEntryJson } from "@/lib/hall-entry";
+import { parseEntryJson, type HallEntryExtras } from "@/lib/hall-entry";
+import { buildHallSubDivination } from "@/lib/hall-sub-divination";
+import { HALL_SESSION_MODES } from "@/lib/hall/sessionPhases";
 import { runHallLlm } from "@/lib/hall-llm";
 import {
   buildPublicHallSession,
@@ -64,7 +66,7 @@ export async function POST(request: NextRequest) {
 
   const saju = JSON.parse(row.sajuJson) as SajuResult;
   const bigFive = JSON.parse(row.bigFiveJson) as BigFiveScores;
-  const entry = parseEntryJson(row.entryJson);
+  let entry = parseEntryJson(row.entryJson);
 
   const history = row.messages.map((m) => ({
     role: m.role,
@@ -78,6 +80,23 @@ export async function POST(request: NextRequest) {
     history.filter((m) => m.role === "user" && m.specialistId === specialistId)
       .length + 1;
 
+  const subTrigger =
+    HALL_SESSION_MODES.standard.secondDivinationAfterUserTurn ?? 7;
+  let entryPatch: HallEntryExtras | null = null;
+  if (turn >= subTrigger && !entry.subDivination) {
+    entry = {
+      ...entry,
+      subDivination: buildHallSubDivination({
+        specialistId,
+        birthDate: row.birthDate,
+        sessionId: row.id,
+        entry,
+        saju,
+      }),
+    };
+    entryPatch = entry;
+  }
+
   const systemPrompt = buildHallSystemPrompt({
     specialistId,
     topic: row.topic,
@@ -86,6 +105,7 @@ export async function POST(request: NextRequest) {
     saju,
     bigFive,
     entry,
+    turn,
     overrideSystemPrompt,
   });
 
@@ -133,6 +153,7 @@ export async function POST(request: NextRequest) {
     activeSpecialist: specialistId,
     messages,
     summaries,
+    entryJson: entryPatch ? JSON.stringify(entryPatch) : undefined,
   });
   if (!updated) {
     return Response.json({ error: "failed to update session" }, { status: 500 });
