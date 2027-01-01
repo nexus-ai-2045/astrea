@@ -25,19 +25,24 @@ describe("館のフォールバック応答", () => {
     );
 
     expect(replies.sei).toMatch(/星|静｜アストレア/);
-    expect(replies.sei).toMatch(/ゆっくり|余白|深呼吸/);
+    expect(replies.sei).toMatch(/（.+）/);
+    expect(replies.sei).toMatch(/もとも|象徴|余白|引っかか/);
 
     expect(replies.dou).toMatch(/新宿の母|ズバッ|血液型/);
-    expect(replies.dou).toMatch(/壬戌|一呼吸/);
+    expect(replies.dou).toMatch(/（.+）/);
+    expect(replies.dou).toMatch(/壬戌|日柱|一呼吸/);
 
     expect(replies.michi).toMatch(/ほほほ|メンター|気質/);
-    expect(replies.michi).toMatch(/そうじゃな|無理に急ぐことはないぞ/);
+    expect(replies.michi).toMatch(/（.+）/);
+    expect(replies.michi).toMatch(/そうじゃな|無理に急ぐことはないぞ|引っかか/);
 
     expect(replies.you).toMatch(/陽だよ|やっほー|愚者/);
-    expect(replies.you).toMatch(/逆位置|人間関係|連絡/);
+    expect(replies.you).toMatch(/（.+）/);
+    expect(replies.you).toMatch(/正位置|逆位置|人間関係|連絡/);
 
     expect(replies.tesou).toMatch(/手｜手相見|AI の占い師/);
-    expect(replies.tesou).toMatch(/くっきり|ゆるくカーブ|上向き/);
+    expect(replies.tesou).toMatch(/（.+）/);
+    expect(replies.tesou).toMatch(/くっきり|ゆるくカーブ|上向き|もともと/);
 
     const set = new Set(Object.values(replies));
     expect(set.size).toBe(5);

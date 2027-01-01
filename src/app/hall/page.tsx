@@ -7,11 +7,13 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
 } from "react";
 import AvatarStage, { type AvatarMode } from "@/components/hall/AvatarStage";
 import DialoguePace from "@/components/hall/DialoguePace";
+import HallAdvMessage from "@/components/hall/HallAdvMessage";
 import HallDebugPanel, {
   type HallDebugSnapshot,
 } from "@/components/hall/HallDebugPanel";
@@ -31,6 +33,10 @@ import {
 } from "@/lib/hall-entry";
 import { isDialogueArcComplete } from "@/lib/hall-dialogue";
 import {
+  DEFAULT_HALL_MOTION_SETTINGS,
+  type HallMotionSettings,
+} from "@/lib/hall-motion";
+import {
   DEFAULT_HALL_BG_SOURCE,
   DEFAULT_HALL_ROSTER_MODE,
   hallShellBgClassName,
@@ -46,6 +52,11 @@ import {
   type HallSpecialistId,
 } from "@/lib/hall-specialists";
 import type { HallPalmFeatures } from "@/lib/hall-palm";
+import {
+  createSpeechInputSession,
+  isSpeechInputSupported,
+} from "@/lib/speech-input";
+import { getDefaultTtsProvider } from "@/lib/tts";
 
 type EntryForm = {
   birthDate: string;
@@ -96,6 +107,17 @@ function HallPageInner() {
     latencyMs: null,
     usedPrompt: null,
   });
+  const [motionSettings, setMotionSettings] = useState<HallMotionSettings>(
+    DEFAULT_HALL_MOTION_SETTINGS,
+  );
+  const [ttsEnabled, setTtsEnabled] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [ttsSupported, setTtsSupported] = useState(false);
+  const [micSupported, setMicSupported] = useState(false);
+  const [listening, setListening] = useState(false);
+  const lastSpokenRef = useRef<string | null>(null);
+  const ttsRef = useRef(getDefaultTtsProvider());
+  const micSessionRef = useRef<ReturnType<typeof createSpeechInputSession>>(null);
 
   const visibleSpecialists = useMemo(
     () => listHallSpecialistsForRoster(rosterMode),
@@ -121,6 +143,14 @@ function HallPageInner() {
       if (palmPreviewUrl) URL.revokeObjectURL(palmPreviewUrl);
     };
   }, [palmPreviewUrl]);
+
+  useEffect(() => {
+    setTtsSupported(ttsRef.current.isSupported());
+    setMicSupported(isSpeechInputSupported());
+    return () => {
+      ttsRef.current.stop();
+    };
+  }, []);
 
   const specialist = useMemo(
     () =>
@@ -255,6 +285,91 @@ function HallPageInner() {
     session?.messages.filter(
       (m) => !m.specialistId || m.specialistId === activeSpecialist,
     ) ?? [];
+
+  const latestAssistantText = useMemo(() => {
+    for (let i = visibleMessages.length - 1; i >= 0; i -= 1) {
+      const m = visibleMessages[i];
+      if (m?.role === "assistant") return m.content;
+    }
+    return hallGreetingLine(activeSpecialist);
+  }, [visibleMessages, activeSpecialist]);
+
+  useEffect(() => {
+    if (!ttsEnabled || !ttsSupported || !session) return;
+    if (lastSpokenRef.current === latestAssistantText) return;
+    lastSpokenRef.current = latestAssistantText;
+    let cancelled = false;
+    void ttsRef.current
+      .speak(latestAssistantText, {
+        onStart: () => {
+          if (!cancelled) setIsSpeaking(true);
+        },
+        onEnd: () => {
+          if (!cancelled) setIsSpeaking(false);
+        },
+        onError: () => {
+          if (!cancelled) setIsSpeaking(false);
+        },
+      })
+      .catch(() => {
+        if (!cancelled) setIsSpeaking(false);
+      });
+    return () => {
+      cancelled = true;
+      ttsRef.current.stop();
+      setIsSpeaking(false);
+    };
+  }, [latestAssistantText, ttsEnabled, ttsSupported, session]);
+
+  const replayLatestLine = () => {
+    if (!ttsSupported) return;
+    ttsRef.current.stop();
+    setIsSpeaking(false);
+    void ttsRef.current
+      .speak(latestAssistantText, {
+        onStart: () => setIsSpeaking(true),
+        onEnd: () => setIsSpeaking(false),
+        onError: () => setIsSpeaking(false),
+      })
+      .catch(() => setIsSpeaking(false));
+  };
+
+  const stopSpeaking = () => {
+    ttsRef.current.stop();
+    setIsSpeaking(false);
+  };
+
+  const toggleMic = () => {
+    if (!micSupported) return;
+    if (listening) {
+      micSessionRef.current?.stop();
+      micSessionRef.current = null;
+      setListening(false);
+      return;
+    }
+    const sessionMic = createSpeechInputSession({
+      onResult: ({ transcript, isFinal }) => {
+        if (!transcript) return;
+        setInput((prev) => {
+          if (!isFinal) return transcript;
+          const base = prev.trim();
+          return base ? `${base} ${transcript}` : transcript;
+        });
+      },
+      onEnd: () => {
+        micSessionRef.current = null;
+        setListening(false);
+      },
+      onError: () => {
+        micSessionRef.current = null;
+        setListening(false);
+      },
+    });
+    if (!sessionMic) return;
+    micSessionRef.current = sessionMic;
+    setListening(true);
+    sessionMic.start();
+  };
 
   const rosterCopy =
     rosterMode === "five"
@@ -511,8 +626,50 @@ function HallPageInner() {
             </button>
           </form>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
-            <div className="space-y-4">
+          <div className="hall-adv-stage space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="text-base text-[#f3e6d0]">{specialist.name}</h2>
+                <p className="text-xs text-[#e8c48c]">{specialist.craft}</p>
+                <p className="text-xs text-[#b9a78a]">テーマ: {session.topic}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <button
+                  type="button"
+                  className={`border px-2 py-1 ${
+                    ttsEnabled
+                      ? "border-[#e8c48c] bg-[#e8c48c]/15 text-[#f7edd8]"
+                      : "border-[#6f5b45] text-[#cbb89a]"
+                  }`}
+                  onClick={() => {
+                    if (ttsEnabled) {
+                      stopSpeaking();
+                      setTtsEnabled(false);
+                    } else {
+                      setTtsEnabled(true);
+                    }
+                  }}
+                  disabled={!ttsSupported}
+                  title={
+                    ttsSupported
+                      ? "セリフ読み上げの自動再生"
+                      : "このブラウザは読み上げ未対応"
+                  }
+                >
+                  音声読み上げ {ttsEnabled ? "ON" : "OFF"}
+                </button>
+                <button
+                  type="button"
+                  className="border border-[#6f5b45] px-2 py-1 text-[#cbb89a]"
+                  onClick={isSpeaking ? stopSpeaking : replayLatestLine}
+                  disabled={!ttsSupported}
+                >
+                  {isSpeaking ? "停止" : "今のセリフを再生"}
+                </button>
+              </div>
+            </div>
+
+            <div className="relative overflow-hidden border border-[#d8c4a4]/25">
               <AvatarStage
                 mode={avatarMode}
                 name={specialist.name}
@@ -520,28 +677,80 @@ function HallPageInner() {
                 portraitSize={appearance.portraitSize}
                 portraitVisible={appearance.portraitVisible}
                 onModeChange={debugEnabled ? setAvatarMode : undefined}
+                isSpeaking={isSpeaking}
+                motionSettings={motionSettings}
+                immersive
               />
-              <div className="hall-panel-veil space-y-1 border border-[#d8c4a4]/20 px-3 py-3">
-                <p className="text-sm font-medium text-[#f3e6d0]">
-                  {specialist.shortLabel}
-                </p>
-                <p className="text-xs text-[#e8c48c]">{specialist.craft}</p>
-                <p className="text-xs leading-relaxed text-[#b9a78a]">
-                  この部屋では、選んだ 1 人とじっくり話します。
-                </p>
-              </div>
-              <DialoguePace turnCount={turnCount} />
+
+              <section className="hall-adv-textbox relative z-10 px-4 py-4 sm:px-5">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <p className="text-[11px] tracking-[0.16em] text-[#cbb89a]">
+                    AI 占い師 ／ {specialist.shortLabel}
+                  </p>
+                  <DialoguePace turnCount={turnCount} />
+                </div>
+                <div className="max-h-[34vh] space-y-3 overflow-y-auto pr-1 sm:max-h-[30vh]">
+                  {visibleMessages.length === 0 ? (
+                    <HallAdvMessage
+                      role="assistant"
+                      content={hallGreetingLine(activeSpecialist)}
+                    />
+                  ) : (
+                    visibleMessages.map((m, i) => (
+                      <HallAdvMessage
+                        key={`${m.role}-${i}`}
+                        role={m.role === "user" ? "user" : "assistant"}
+                        content={m.content}
+                      />
+                    ))
+                  )}
+                </div>
+                <div className="mt-3 flex gap-2 border-t border-[#d8c4a4]/15 pt-3">
+                  {micSupported ? (
+                    <button
+                      type="button"
+                      aria-label="音声入力"
+                      className={`border px-3 text-sm ${
+                        listening
+                          ? "border-[#e8c48c] bg-[#e8c48c]/20 text-[#f7edd8]"
+                          : "border-[#6f5b45] text-[#cbb89a]"
+                      }`}
+                      onClick={toggleMic}
+                    >
+                      {listening ? "聴取中" : "マイク"}
+                    </button>
+                  ) : null}
+                  <textarea
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    rows={2}
+                    placeholder="いまの気持ちや相談を書く"
+                    className="flex-1 border border-[#6f5b45] bg-[#120e0c]/80 px-3 py-2 text-sm"
+                  />
+                  <button
+                    type="button"
+                    disabled={busy || !input.trim()}
+                    onClick={sendChat}
+                    className="bg-[#e8c48c] px-4 text-sm text-[#1b1410] disabled:opacity-60"
+                  >
+                    送る
+                  </button>
+                </div>
+              </section>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
               {arcComplete ? (
                 <Link
                   href={`/hall/summary?id=${session.id}${debugEnabled ? "&debug=1" : ""}`}
-                  className="hall-soft-rise block border border-[#e8c48c] bg-[#e8c48c]/15 px-3 py-3 text-center text-sm text-[#f7edd8]"
+                  className="hall-soft-rise border border-[#e8c48c] bg-[#e8c48c]/15 px-3 py-2 text-sm text-[#f7edd8]"
                 >
                   5往復が区切りです。今日のまとめへ
                 </Link>
               ) : (
                 <Link
                   href={`/hall/summary?id=${session.id}${debugEnabled ? "&debug=1" : ""}`}
-                  className="inline-block border border-[#e8c48c]/40 px-3 py-2 text-sm text-[#f3e6d0]"
+                  className="border border-[#e8c48c]/40 px-3 py-2 text-sm text-[#f3e6d0]"
                 >
                   今日のまとめを見る
                 </Link>
@@ -552,51 +761,6 @@ function HallPageInner() {
                 </p>
               ) : null}
             </div>
-
-            <section className="hall-panel-veil flex min-h-[420px] flex-col border border-[#d8c4a4]/25">
-              <div className="border-b border-[#d8c4a4]/20 px-4 py-3">
-                <h2 className="text-base text-[#f3e6d0]">{specialist.name}</h2>
-                <p className="text-xs text-[#e8c48c]">{specialist.craft}</p>
-                <p className="text-xs text-[#b9a78a]">テーマ: {session.topic}</p>
-              </div>
-              <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
-                {visibleMessages.length === 0 ? (
-                  <p className="text-sm text-[#b9a78a]">
-                    {hallGreetingLine(activeSpecialist)}
-                  </p>
-                ) : (
-                  visibleMessages.map((m, i) => (
-                    <div
-                      key={`${m.role}-${i}`}
-                      className={`max-w-[90%] whitespace-pre-wrap text-sm leading-relaxed ${
-                        m.role === "user"
-                          ? "ml-auto bg-[#e8c48c]/15 px-3 py-2"
-                          : "mr-auto text-[#efe4d2]"
-                      }`}
-                    >
-                      {m.content}
-                    </div>
-                  ))
-                )}
-              </div>
-              <div className="flex gap-2 border-t border-[#d8c4a4]/20 p-3">
-                <textarea
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  rows={2}
-                  placeholder="いまの気持ちや相談を書く"
-                  className="flex-1 border border-[#6f5b45] bg-[#120e0c] px-3 py-2 text-sm"
-                />
-                <button
-                  type="button"
-                  disabled={busy || !input.trim()}
-                  onClick={sendChat}
-                  className="bg-[#e8c48c] px-4 text-sm text-[#1b1410] disabled:opacity-60"
-                >
-                  送る
-                </button>
-              </div>
-            </section>
           </div>
         )}
 
@@ -614,11 +778,16 @@ function HallPageInner() {
           currentTurn={turnCount}
           overrideSystemPrompt={overrideSystemPrompt}
           debugSnapshot={debugSnapshot}
+          motionSettings={motionSettings}
+          ttsEnabled={ttsEnabled}
+          isSpeaking={isSpeaking}
           onSpecialistChange={setActiveSpecialist}
           onAvatarModeChange={setAvatarMode}
           onAppearanceChange={setAppearance}
           onBgSourceChange={setBgSource}
           onRosterModeChange={setRosterMode}
+          onMotionSettingsChange={setMotionSettings}
+          onTtsEnabledChange={setTtsEnabled}
           onJumpTurn={(turns) => {
             setSession((prev) =>
               prev

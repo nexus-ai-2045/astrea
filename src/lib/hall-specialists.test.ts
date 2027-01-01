@@ -51,6 +51,10 @@ describe("館の専門キャラ", () => {
       expect(prompt).toMatch(/霊能力/);
       expect(prompt).toMatch(/罵倒/);
       expect(prompt).toContain(s.craft);
+      expect(prompt).toMatch(/占術の理屈説明/);
+      expect(prompt).toMatch(/自然な解釈/);
+      expect(prompt).toMatch(/深い本音の引き出し/);
+      expect(prompt).toMatch(/ト書き|情景/);
       for (const r of CRISIS_RESOURCES) {
         expect(prompt).toContain(`${r.name}: ${r.contact}`);
       }
@@ -165,6 +169,9 @@ describe("館の専門キャラ", () => {
     expect(hallGreetingLine("michi")).toMatch(/ほほほ/);
     expect(hallGreetingLine("you")).toMatch(/やっほー|陽/);
     expect(hallGreetingLine("tesou")).toMatch(/手相見|積み重ね/);
+    for (const id of ["sei", "dou", "michi", "you", "tesou"] as const) {
+      expect(hallGreetingLine(id)).toMatch(/（.+）/);
+    }
     expect(getHallSpecialist("michi").blurb).toMatch(/魔法使い|ほほほ/);
     expect(getHallSpecialist("you").blurb).toMatch(/ギャル|ガチ勢|恋愛/);
     expect(getHallSpecialist("tesou").blurb).toMatch(/手に滲む|手相見/);
