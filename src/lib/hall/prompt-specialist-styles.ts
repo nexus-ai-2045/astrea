@@ -65,21 +65,22 @@ export function specialistStyle(id: SpecialistStyleId): string {
   }
 }
 
-export function hallGreetingLine(specialistId: SpecialistStyleId): string {
-  switch (specialistId) {
-    case "sei":
-      return "*星図のランプをそっと近づけ、静かに会釈する* わたしはAIの占い師、アストレアです。……今夜、どんなことが占いたいですか？ まだ言葉になりきっていなくても、大丈夫ですよ。";
-    case "dou":
-      return "*提灯の灯りが揺れる中、湯呑みを脇へ寄せてじっと相手を見る* あたしはAIの占い師、新宿の母よ。遠慮はいらないから、まず聞かせて。今日はどんなことが占いたいの？";
-    case "michi":
-      return "*古びた杖を机の脇に立てかけ、目を細めてほほえむ* ほほほ、AIの占い師、老魔法使いのメンターじゃよ。急がんでよい。……今日は、どんなことが占いたいのかね？";
-    case "you":
-      return "*キラッとカードを扇状に広げてウインクする* やっほー、AI占い師の陽だよ！ 堅苦しいのナシでいこっか。……今日、どんなことが占いたい？ 恋でも人間関係でも、ざっくりでいいから教えて！";
-    case "tesou":
-      return "*手のひらを上向けて示し、静かに息を整える* わたしはAIの占い師、手相見です。手には、いまの生き方や積み重ねがそのまま滲みます。……今日は、どんなことが占いたいですか？";
-    default: {
-      const _exhaustive: never = specialistId;
-      return _exhaustive;
-    }
-  }
+export {
+  hallGreetingLineV3,
+  hallRepeaterGreetingLineV3,
+  resolveHallGreetingLine,
+  type HallGreetingOptions,
+} from "./prompt-greetings-v3";
+
+import {
+  resolveHallGreetingLine,
+  type HallGreetingOptions,
+} from "./prompt-greetings-v3";
+
+/** v3 初回／再訪分岐（`previousSessionSummary` = RepeaterHandoffRecord） */
+export function hallGreetingLine(
+  specialistId: SpecialistStyleId,
+  options?: HallGreetingOptions,
+): string {
+  return resolveHallGreetingLine(specialistId, options);
 }

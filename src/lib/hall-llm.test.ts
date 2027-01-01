@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { defaultHallEntryExtras } from "./hall-entry";
 import { buildHallFallbackReply } from "./hall-llm";
 import { HALL_SPECIALIST_IDS } from "./hall-specialists";
 
@@ -35,14 +36,14 @@ describe("館のフォールバック応答", () => {
           dayPillarLabel: "壬戌",
           turn: 1,
           entry: {
+            ...defaultHallEntryExtras(),
             birthTime: "21:15",
+            birthTimeUnknown: false,
             tarotCardNumber: 0,
             tarotCardName: "愚者",
             tarotIsReversed: false,
             tarotDraws: threeDraws,
-            lightChoices: {},
             palmFeatures: { life: "clear", head: "curve", heart: "up" },
-            subDivination: null,
           },
         }),
       ]),
@@ -77,14 +78,12 @@ describe("館のフォールバック応答", () => {
         dayPillarLabel: "壬戌",
         turn: 10,
         entry: {
-          birthTime: null,
+          ...defaultHallEntryExtras(),
           tarotCardNumber: 0,
           tarotCardName: "愚者",
           tarotIsReversed: true,
           tarotDraws: threeDraws,
-          lightChoices: {},
           palmFeatures: { life: "clear", head: "curve", heart: "up" },
-          subDivination: null,
         },
       });
       expect(reply).toMatch(/持ち帰るなら|持ち帰り/);
@@ -95,14 +94,8 @@ describe("館のフォールバック応答", () => {
 
   it("手相フォールバックはフェーズごとに特徴を織り込む", () => {
     const entry = {
-      birthTime: null,
-      tarotCardNumber: null,
-      tarotCardName: null,
-      tarotIsReversed: null,
-      tarotDraws: null,
-      lightChoices: {},
+      ...defaultHallEntryExtras(),
       palmFeatures: { life: "soft", head: "long", heart: "fine" },
-      subDivination: null,
     };
     const turns = [1, 2, 4, 7, 10].map((turn) =>
       buildHallFallbackReply({

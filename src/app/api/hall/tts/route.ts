@@ -1,11 +1,18 @@
 import { NextRequest } from "next/server";
 import { synthesizeHallEdgeTts } from "@/lib/hall/hall-edge-tts";
+import {
+  geminiSpeechStyleForSpecialist,
+  resolveGeminiTtsModelId,
+} from "@/lib/hall/hall-gemini-tts";
+import {
+  readLocalOpenAiTtsEnv,
+  synthesizeOpenAiCompatibleSpeech,
+} from "@/lib/hall/hall-local-openai-tts";
 import { extractDialogueForTts } from "@/lib/hall-spoken-text";
 import {
   assertNoSecretLeak,
   buildWebSpeechFallbackResponse,
   readHallTtsEnv,
-  resolveGeminiTtsModel,
   resolveHallTtsMode,
   type HallTtsJsonResponse,
 } from "@/lib/hall-tts-server";
@@ -125,8 +132,10 @@ async function synthesizeViaGemini(
   apiKey: string,
   model: string,
   spokenText: string,
+  specialistId: HallSpecialistId | null,
 ): Promise<HallTtsJsonResponse | null> {
   try {
+    const style = geminiSpeechStyleForSpecialist(specialistId);
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const res = await fetch(endpoint, {
       method: "POST",
@@ -135,7 +144,7 @@ async function synthesizeViaGemini(
         contents: [
           {
             role: "user",
-            parts: [{ text: spokenText }],
+            parts: [{ text: `${style}\n\n${spokenText}` }],
           },
         ],
         generationConfig: {
@@ -248,6 +257,21 @@ export async function POST(request: NextRequest) {
   }
 
   if (mode === "local" && env.localTtsUrl) {
+    const openAiEnv = readLocalOpenAiTtsEnv();
+    if (openAiEnv) {
+      const openAi = await synthesizeOpenAiCompatibleSpeech(
+        openAiEnv,
+        spokenText,
+      );
+      if (openAi) {
+        return safeJson({
+          spokenText,
+          provider: "local",
+          audioBase64: openAi.audioBase64,
+          mimeType: openAi.mimeType,
+        });
+      }
+    }
     const local = await synthesizeViaLocal(env.localTtsUrl.trim(), spokenText);
     if (local) return safeJson(local);
   }
@@ -263,8 +287,9 @@ export async function POST(request: NextRequest) {
   if (env.geminiApiKey?.trim()) {
     const gemini = await synthesizeViaGemini(
       env.geminiApiKey.trim(),
-      resolveGeminiTtsModel(env),
+      resolveGeminiTtsModelId(),
       spokenText,
+      specialistId,
     );
     if (gemini) return safeJson(gemini);
   }

@@ -29,6 +29,9 @@ import HallDebugPanel, {
 import HallFeedbackButton from "@/components/hall/HallFeedbackButton";
 import HallTarotPick from "@/components/hall/HallTarotPick";
 import HallTarotTray from "@/components/hall/HallTarotTray";
+import { HallPendingAck } from "@/components/hall/HallPendingAck";
+import { HallQuickReplyChips } from "@/components/hall/HallQuickReplyChips";
+import { HallTesouCapture } from "@/components/hall/HallTesouCapture";
 import SpecialistSelect from "@/components/hall/SpecialistSelect";
 import type { HallTarotDraw } from "@/lib/hall-tarot-draw";
 import {
@@ -80,6 +83,9 @@ import {
 import { usePrefersReducedMotion } from "@/lib/hall/use-prefers-reduced-motion";
 import { useHallChatScroll } from "@/lib/hall/use-hall-chat-scroll";
 import { canUndoHallTurn } from "@/lib/hall/hall-undo-turn";
+import { pickInstantBackchannel } from "@/lib/hall/hall-instant-backchannels";
+import { canPurchaseExtensionSet } from "@/lib/hall/hall-extension-sets";
+import { hallQuickChoicesForPhase } from "@/lib/hall/hall-quick-choices";
 import { resolveHallExpressionSlot } from "@/lib/hall/hall-portrait-expressions";
 import {
   hallTargetTurns,
@@ -90,6 +96,8 @@ import { getDefaultTtsProvider } from "@/lib/tts";
 type EntryForm = {
   birthDate: string;
   birthTime: string;
+  birthTimeUnknown: boolean;
+  birthPlace: string;
   bloodType: string;
   topic: string;
   lightChoices: Record<string, string>;
@@ -97,11 +105,15 @@ type EntryForm = {
   tarotIsReversed: boolean | null;
   tarotDraws: HallTarotDraw[] | null;
   palmFeatures: HallPalmFeatures;
+  palmImageBase64: string | null;
+  palmImageProvided: boolean;
 };
 
 const INITIAL_FORM: EntryForm = {
   birthDate: "",
   birthTime: "",
+  birthTimeUnknown: false,
+  birthPlace: "",
   bloodType: "",
   topic: "",
   lightChoices: {},
@@ -109,7 +121,14 @@ const INITIAL_FORM: EntryForm = {
   tarotIsReversed: null,
   tarotDraws: null,
   palmFeatures: {},
+  palmImageBase64: null,
+  palmImageProvided: false,
 };
+
+function palmDataUrlToBase64(dataUrl: string): string {
+  const comma = dataUrl.indexOf(",");
+  return comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
+}
 
 function HallPageInner() {
   const searchParams = useSearchParams();
@@ -136,7 +155,6 @@ function HallPageInner() {
   const [rosterMode, setRosterMode] = useState<HallRosterMode>(
     DEFAULT_HALL_ROSTER_MODE,
   );
-  const [palmPreviewUrl, setPalmPreviewUrl] = useState<string | null>(null);
   const [overrideSystemPrompt, setOverrideSystemPrompt] = useState("");
   const [debugSnapshot, setDebugSnapshot] = useState<HallDebugSnapshot>({
     llmRoute: null,
@@ -164,6 +182,10 @@ function HallPageInner() {
   const [audioMuted, setAudioMuted] = useState(false);
   const [effectsReduced, setEffectsReduced] = useState(false);
   const [boothEnterAnim, setBoothEnterAnim] = useState(false);
+  const [pendingAck, setPendingAck] = useState<string | null>(null);
+  const [resumeUrl, setResumeUrl] = useState<string | null>(null);
+  const [resumeBusy, setResumeBusy] = useState(false);
+  const resumeHandledRef = useRef(false);
 
   const visibleSpecialists = useMemo(
     () => listHallSpecialistsForRoster(rosterMode),
@@ -184,11 +206,6 @@ function HallPageInner() {
     }
   }, [activeSpecialist, rosterMode, visibleSpecialists]);
 
-  useEffect(() => {
-    return () => {
-      if (palmPreviewUrl) URL.revokeObjectURL(palmPreviewUrl);
-    };
-  }, [palmPreviewUrl]);
 
   useEffect(() => {
     setTtsSupported(ttsRef.current.isSupported());
@@ -289,7 +306,8 @@ function HallPageInner() {
   );
 
   const turnCount = session?.turnCountBySpecialist[activeSpecialist] ?? 0;
-  const readingComplete = hallReadingCompleteCopy(turnCount);
+  const targetTurns = session?.targetTurns ?? hallTargetTurns();
+  const readingComplete = hallReadingCompleteCopy(turnCount, targetTurns);
 
   useEffect(() => {
     if (readingComplete && session && !readingChimePlayedRef.current) {
@@ -310,7 +328,7 @@ function HallPageInner() {
       appearance,
       hallShellBgClassName(bgSource, bgScene, appearance.bgTone),
     ),
-    session ? "hall-shell--session" : "",
+    session ? "hall-shell--session hall-shell--booth-wide" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -329,17 +347,27 @@ function HallPageInner() {
           return {
             ...base,
             birthDate: nextForm.birthDate,
-            birthTime: nextForm.birthTime || undefined,
+            birthTime: nextForm.birthTimeUnknown
+              ? undefined
+              : nextForm.birthTime || undefined,
+            birthTimeUnknown: nextForm.birthTimeUnknown || undefined,
+            birthPlace: nextForm.birthPlace.trim() || undefined,
           };
         case "dou":
           return {
             ...base,
             birthDate: nextForm.birthDate,
             bloodType: nextForm.bloodType,
+            birthTime: nextForm.birthTimeUnknown
+              ? undefined
+              : nextForm.birthTime || undefined,
+            birthTimeUnknown: nextForm.birthTimeUnknown || undefined,
+            birthPlace: nextForm.birthPlace.trim() || undefined,
           };
         case "michi":
           return {
             ...base,
+            birthDate: nextForm.birthDate,
             lightChoices: nextForm.lightChoices,
           };
         case "you":
@@ -349,11 +377,15 @@ function HallPageInner() {
             tarotCardNumber: nextForm.tarotCardNumber,
             tarotIsReversed: nextForm.tarotIsReversed,
           };
-        case "tesou":
+        case "tesou": {
+          const hasFeatures =
+            Object.keys(nextForm.palmFeatures).length > 0;
           return {
             ...base,
-            palmFeatures: nextForm.palmFeatures,
+            palmFeatures: hasFeatures ? nextForm.palmFeatures : undefined,
+            palmImageProvided: nextForm.palmImageProvided || undefined,
           };
+        }
         default: {
           const _exhaustive: never = specialistId;
           return _exhaustive;
@@ -404,17 +436,76 @@ function HallPageInner() {
 
   const onSubmitEntry = async (e: FormEvent) => {
     e.preventDefault();
-    await createSession(buildEntryPayload(activeSpecialist, form));
+    await createSession({
+      ...buildEntryPayload(activeSpecialist, form),
+      ...(form.palmImageBase64
+        ? { palmImageBase64: form.palmImageBase64 }
+        : {}),
+    });
   };
 
-  const sendChat = async () => {
-    if (!session || !input.trim() || busy || readingComplete) return;
+  useEffect(() => {
+    const token = searchParams.get("resume")?.trim();
+    if (
+      !token ||
+      session ||
+      !hallEntered ||
+      resumeHandledRef.current ||
+      busy
+    ) {
+      return;
+    }
+    resumeHandledRef.current = true;
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/hall/resume?token=${encodeURIComponent(token)}`,
+        );
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "resume failed");
+        if (isHallSpecialistId(data.specialistId)) {
+          setActiveSpecialist(data.specialistId);
+        }
+        await createSession({
+          resumeFromToken: token,
+          resumeBootstrap: true,
+          activeSpecialist: data.specialistId,
+          topic: "前回の続き",
+        });
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "resume failed");
+        resumeHandledRef.current = false;
+      }
+    })();
+  }, [searchParams, session, hallEntered, busy, createSession]);
+
+  const sendMessage = async (messageText: string) => {
+    if (!session || !messageText.trim() || busy || readingComplete) return;
     chatAbortRef.current?.abort();
     const controller = new AbortController();
     chatAbortRef.current = controller;
     setBusy(true);
     setError(null);
-    const messageText = input.trim();
+    const phaseId = resolveHallConsultationPhase({
+      turnCount,
+      targetTurns: session.targetTurns ?? targetTurns,
+      readingComplete: false,
+    }).id;
+    const bc = pickInstantBackchannel(activeSpecialist, {
+      turnCount,
+      phaseId,
+      salt: turnCount,
+    });
+    setPendingAck(bc.script);
+    if (!audioMuted) {
+      getHallAudioEngine().playSfxKey("crystalChime");
+    }
+    void ttsRef.current
+      .speak(bc.script, {
+        specialistId: activeSpecialist,
+        sessionId: session.id,
+      })
+      .catch(() => undefined);
     try {
       const res = await fetch("/api/hall/chat", {
         method: "POST",
@@ -422,7 +513,7 @@ function HallPageInner() {
         signal: controller.signal,
         body: JSON.stringify({
           sessionId: session.id,
-          message: messageText,
+          message: messageText.trim(),
           specialistId: activeSpecialist,
           overrideSystemPrompt: overrideSystemPrompt.trim() || undefined,
         }),
@@ -431,6 +522,7 @@ function HallPageInner() {
       if (!res.ok) throw new Error(data.error || "chat failed");
       setSession(data.session);
       setInput("");
+      setPendingAck(null);
       lastSpokenRef.current = null;
       setDebugSnapshot({
         llmRoute: data.llmRoute,
@@ -445,6 +537,54 @@ function HallPageInner() {
         chatAbortRef.current = null;
       }
       setBusy(false);
+      setPendingAck(null);
+    }
+  };
+
+  const sendChat = async () => {
+    await sendMessage(input);
+  };
+
+  const purchaseExtension = async () => {
+    if (!session || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/hall/extend", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId: session.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "extend failed");
+      setSession(data.session);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "extend failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createResumeLink = async () => {
+    if (!session || resumeBusy) return;
+    setResumeBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/hall/resume", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionId: session.id,
+          specialistId: activeSpecialist,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "resume link failed");
+      setResumeUrl(data.resumeUrl);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "resume link failed");
+    } finally {
+      setResumeBusy(false);
     }
   };
 
@@ -477,14 +617,6 @@ function HallPageInner() {
     }
   };
 
-  const onPalmFileChange = (file: File | null) => {
-    if (palmPreviewUrl) URL.revokeObjectURL(palmPreviewUrl);
-    if (!file) {
-      setPalmPreviewUrl(null);
-      return;
-    }
-    setPalmPreviewUrl(URL.createObjectURL(file));
-  };
 
   const visibleMessages =
     session?.messages.filter(
@@ -503,8 +635,10 @@ function HallPageInner() {
       const m = visibleMessages[i];
       if (m?.role === "assistant") return m.content;
     }
-    return hallGreetingLine(activeSpecialist);
-  }, [visibleMessages, activeSpecialist]);
+    return hallGreetingLine(activeSpecialist, {
+      previousSessionSummary: session?.entry?.repeaterHandoff ?? null,
+    });
+  }, [visibleMessages, activeSpecialist, session?.entry?.repeaterHandoff]);
 
   useEffect(() => {
     if (!ttsEnabled || !ttsSupported || !session) return;
@@ -593,17 +727,20 @@ function HallPageInner() {
     sessionMic.start();
   };
 
-  const targetTurns = hallTargetTurns();
   const consultationPhase = resolveHallConsultationPhase({
     turnCount,
     targetTurns,
     readingComplete: Boolean(readingComplete),
   });
-  const expressionSlot = resolveHallExpressionSlot({
-    specialistId: activeSpecialist,
-    phaseId: consultationPhase.id,
-    latestAssistantText,
-  });
+  const quickChoices = hallQuickChoicesForPhase(consultationPhase.id);
+  const expressionSlot =
+    pendingAck || busy
+      ? "serious"
+      : resolveHallExpressionSlot({
+          specialistId: activeSpecialist,
+          phaseId: consultationPhase.id,
+          latestAssistantText,
+        });
   const undoVisible = canUndoHallTurn({
     session,
     specialistId: activeSpecialist,
@@ -706,18 +843,51 @@ function HallPageInner() {
               </label>
             ) : null}
 
-            {activeSpecialist === "sei" ? (
-              <label className="block space-y-1 text-sm">
-                <span>出生時刻（任意）</span>
-                <input
-                  type="time"
-                  value={form.birthTime}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, birthTime: e.target.value }))
-                  }
-                  className="w-full border border-[#6f5b45] bg-[#120e0c] px-3 py-2"
-                />
-              </label>
+            {activeSpecialist === "sei" || activeSpecialist === "dou" ? (
+              <>
+                <label className="flex items-center gap-2 text-sm text-[#d7c6aa]">
+                  <input
+                    type="checkbox"
+                    checked={form.birthTimeUnknown}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        birthTimeUnknown: e.target.checked,
+                        birthTime: e.target.checked ? "" : f.birthTime,
+                      }))
+                    }
+                  />
+                  出生時刻は不明（正午などに仮置きしません）
+                </label>
+                {!form.birthTimeUnknown ? (
+                  <label className="block space-y-1 text-sm">
+                    <span>出生時刻（任意）</span>
+                    <input
+                      type="time"
+                      value={form.birthTime}
+                      onChange={(e) =>
+                        setForm((f) => ({
+                          ...f,
+                          birthTime: e.target.value,
+                          birthTimeUnknown: false,
+                        }))
+                      }
+                      className="w-full border border-[#6f5b45] bg-[#120e0c] px-3 py-2"
+                    />
+                  </label>
+                ) : null}
+                <label className="block space-y-1 text-sm">
+                  <span>出生地（任意）</span>
+                  <input
+                    value={form.birthPlace}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, birthPlace: e.target.value }))
+                    }
+                    placeholder="例: 東京都"
+                    className="w-full border border-[#6f5b45] bg-[#120e0c] px-3 py-2"
+                  />
+                </label>
+              </>
             ) : null}
 
             {activeSpecialist === "dou" ? (
@@ -743,6 +913,19 @@ function HallPageInner() {
             ) : null}
 
             {activeSpecialist === "michi" ? (
+              <>
+              <label className="block space-y-1 text-sm">
+                <span>生年月日（数秘術）</span>
+                <input
+                  required
+                  type="date"
+                  value={form.birthDate}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, birthDate: e.target.value }))
+                  }
+                  className="w-full border border-[#6f5b45] bg-[#120e0c] px-3 py-2"
+                />
+              </label>
               <fieldset className="space-y-3">
                 <legend className="text-sm text-[#f3e6d0]">
                   かんたん気質チェック（3問）
@@ -780,6 +963,7 @@ function HallPageInner() {
                   </div>
                 ))}
               </fieldset>
+              </>
             ) : null}
 
             {activeSpecialist === "you" ? (
@@ -846,28 +1030,18 @@ function HallPageInner() {
                     </div>
                   </div>
                 ))}
-                <label className="block space-y-2 text-sm">
-                  <span>手のひら写真（任意・この端末だけのプレビュー）</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) =>
-                      onPalmFileChange(e.target.files?.[0] ?? null)
-                    }
-                    className="block w-full text-xs text-[#cbb89a]"
-                  />
-                  <p className="text-[11px] leading-relaxed text-[#b9a78a]">
-                    写真は外部へ送らず、サーバにも保存しません。相談内容の個人情報は 0 件です。
-                  </p>
-                  {palmPreviewUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={palmPreviewUrl}
-                      alt="手のひらプレビュー（端末内のみ）"
-                      className="mt-2 max-h-40 rounded border border-[#6f5b45]/70 object-contain"
-                    />
-                  ) : null}
-                </label>
+                <HallTesouCapture
+                  disabled={busy}
+                  onHints={(_, image) => {
+                    setForm((f) => ({
+                      ...f,
+                      palmImageProvided: Boolean(image),
+                      palmImageBase64: image
+                        ? palmDataUrlToBase64(image.dataUrl)
+                        : null,
+                    }));
+                  }}
+                />
               </fieldset>
             ) : null}
 
@@ -889,7 +1063,10 @@ function HallPageInner() {
               disabled={
                 busy ||
                 (activeSpecialist === "you" &&
-                  !(form.tarotDraws && form.tarotDraws.length === 3))
+                  !(form.tarotDraws && form.tarotDraws.length === 3)) ||
+                (activeSpecialist === "tesou" &&
+                  Object.keys(form.palmFeatures).length === 0 &&
+                  !form.palmImageProvided)
               }
               className="hall-btn bg-[#e8c48c] px-4 py-2 text-sm text-[#1b1410]"
             >
@@ -900,7 +1077,7 @@ function HallPageInner() {
           <div
             className={`hall-adv-stage hall-session-stage min-h-0 flex-1 ${
               boothEnterAnim ? "hall-booth-enter" : ""
-            }`}
+            } ${pendingAck ? "hall-booth-kime" : ""}`}
             onAnimationEnd={() => setBoothEnterAnim(false)}
           >
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 pb-2">
@@ -993,13 +1170,19 @@ function HallPageInner() {
                   {visibleMessages.length === 0 ? (
                     typewriterAnimate && !busy ? (
                       <TypewriterDialogue
-                        content={hallGreetingLine(activeSpecialist)}
+                        content={hallGreetingLine(activeSpecialist, {
+                          previousSessionSummary:
+                            session?.entry?.repeaterHandoff ?? null,
+                        })}
                         animate
                       />
                     ) : (
                       <HallAdvMessage
                         role="assistant"
-                        content={hallGreetingLine(activeSpecialist)}
+                        content={hallGreetingLine(activeSpecialist, {
+                          previousSessionSummary:
+                            session?.entry?.repeaterHandoff ?? null,
+                        })}
                       />
                     )
                   ) : (
@@ -1028,7 +1211,9 @@ function HallPageInner() {
                       );
                     })
                   )}
-                  {busy ? (
+                  {pendingAck ? (
+                    <HallPendingAck text={pendingAck} craftFlash={!effectsReduced} />
+                  ) : busy ? (
                     <p className="text-xs text-[#cbb89a]">占い師が考えています…</p>
                   ) : null}
                   <div ref={chatEndRef} />
@@ -1042,12 +1227,40 @@ function HallPageInner() {
                     <p className="text-xs leading-relaxed text-[#d7c6aa]">
                       {readingComplete.body}
                     </p>
-                    <Link
-                      href={summaryHref}
-                      className="hall-btn inline-flex items-center justify-center border border-[#e8c48c] bg-[#e8c48c] px-4 text-sm text-[#1b1410]"
-                    >
-                      {readingComplete.summaryCta}
-                    </Link>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                      <Link
+                        href={summaryHref}
+                        className="hall-btn inline-flex items-center justify-center border border-[#e8c48c] bg-[#e8c48c] px-4 text-sm text-[#1b1410]"
+                      >
+                        {readingComplete.summaryCta}
+                      </Link>
+                      {session &&
+                      canPurchaseExtensionSet(
+                        session.entry?.extensionSets ?? 0,
+                      ) ? (
+                        <button
+                          type="button"
+                          className="hall-btn border border-[#6f5b45] px-4 text-sm text-[#e8dcc8]"
+                          disabled={busy}
+                          onClick={() => void purchaseExtension()}
+                        >
+                          もう少し深く占う（延長 +1 セット）
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="hall-btn border border-[#6f5b45] px-4 text-sm text-[#cbb89a]"
+                        disabled={resumeBusy}
+                        onClick={() => void createResumeLink()}
+                      >
+                        再訪リンクを発行
+                      </button>
+                    </div>
+                    {resumeUrl ? (
+                      <p className="break-all text-[11px] text-[#b9a78a]">
+                        再訪リンク（暗号化トークン付き）: {resumeUrl}
+                      </p>
+                    ) : null}
                     {debugEnabled ? (
                       <button
                         type="button"
@@ -1065,7 +1278,13 @@ function HallPageInner() {
                     ) : null}
                   </div>
                 ) : (
-                  <HallChatComposer
+                  <>
+                    <HallQuickReplyChips
+                      choices={quickChoices}
+                      disabled={busy}
+                      onPick={(choice) => void sendMessage(choice.message)}
+                    />
+                    <HallChatComposer
                     value={input}
                     onChange={setInput}
                     onSend={() => void sendChat()}
@@ -1077,6 +1296,7 @@ function HallPageInner() {
                     undoDisabled={!undoVisible}
                     onUndo={() => void undoLastTurn()}
                   />
+                  </>
                 )}
               </section>
             </div>

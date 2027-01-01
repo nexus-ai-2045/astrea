@@ -19,6 +19,8 @@ function sampleSession(): HallPublicSession {
     bigFive: scoreBigFive(neutralBigFiveAnswers()),
     entry: {
       birthTime: null,
+      birthTimeUnknown: false,
+      birthPlace: null,
       tarotCardNumber: null,
       tarotIsReversed: null,
       tarotCardName: null,
@@ -26,6 +28,13 @@ function sampleSession(): HallPublicSession {
       lightChoices: {},
       palmFeatures: {},
       subDivination: null,
+      palmLineHints: null,
+      palmImageProvided: false,
+      extensionSets: 0,
+      resumeContext: null,
+      palmInputMode: null,
+      repeaterHandoff: null,
+      visitorNickname: null,
     },
     messages: [
       {
@@ -49,6 +58,7 @@ function sampleSession(): HallPublicSession {
       tesou: 0,
     },
     specialist: getHallSpecialist("sei"),
+    targetTurns: 10,
   };
 }
 

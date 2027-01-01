@@ -57,17 +57,16 @@ export function clampHallTurn(turnCount: number): number {
 
 export function resolveDialoguePhase(
   turnCount: number,
+  targetTurns: number = HALL_TARGET_TURNS,
 ): HallDialoguePhase {
+  const target = Math.max(1, targetTurns);
   const turns = clampHallTurn(turnCount);
   if (turns <= 0) return HALL_DIALOGUE_PHASES[0];
   const slot = Math.min(
     HALL_DIALOGUE_PHASES.length,
     Math.max(
       1,
-      Math.ceil(
-        (Math.min(turns, HALL_TARGET_TURNS) / HALL_TARGET_TURNS) *
-          HALL_DIALOGUE_PHASES.length,
-      ),
+      Math.ceil((Math.min(turns, target) / target) * HALL_DIALOGUE_PHASES.length),
     ),
   );
   return HALL_DIALOGUE_PHASES[slot - 1] ?? HALL_DIALOGUE_PHASES[0];
@@ -75,17 +74,26 @@ export function resolveDialoguePhase(
 
 export function nextDialoguePhase(
   turnCount: number,
+  targetTurns: number = HALL_TARGET_TURNS,
 ): HallDialoguePhase | null {
+  const target = Math.max(1, targetTurns);
   const turns = clampHallTurn(turnCount);
-  if (turns >= HALL_TARGET_TURNS) return null;
-  return resolveDialoguePhase(turns + 1);
+  if (turns >= target) return null;
+  return resolveDialoguePhase(turns + 1, target);
 }
 
-export function isDialogueArcComplete(turnCount: number): boolean {
-  return clampHallTurn(turnCount) >= HALL_TARGET_TURNS;
+export function isDialogueArcComplete(
+  turnCount: number,
+  targetTurns: number = HALL_TARGET_TURNS,
+): boolean {
+  return clampHallTurn(turnCount) >= Math.max(1, targetTurns);
 }
 
-export function dialogueProgressRatio(turnCount: number): number {
+export function dialogueProgressRatio(
+  turnCount: number,
+  targetTurns: number = HALL_TARGET_TURNS,
+): number {
+  const target = Math.max(1, targetTurns);
   const turns = clampHallTurn(turnCount);
-  return Math.min(turns, HALL_TARGET_TURNS) / HALL_TARGET_TURNS;
+  return Math.min(turns, target) / target;
 }

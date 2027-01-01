@@ -4,10 +4,10 @@ import { parseEntryJson, type HallEntryExtras } from "@/lib/hall-entry";
 import { buildHallSubDivination } from "@/lib/hall-sub-divination";
 import { HALL_SESSION_MODES } from "@/lib/hall/sessionPhases";
 import { runHallLlm } from "@/lib/hall-llm";
+import { hallEffectiveTargetTurns } from "@/lib/hall/hall-extension-sets";
 import {
   buildPublicHallSession,
   deriveSpecialistSummary,
-  HALL_TARGET_TURNS,
 } from "@/lib/hall-session";
 import {
   buildHallSystemPrompt,
@@ -67,6 +67,7 @@ export async function POST(request: NextRequest) {
   const saju = JSON.parse(row.sajuJson) as SajuResult;
   const bigFive = JSON.parse(row.bigFiveJson) as BigFiveScores;
   let entry = parseEntryJson(row.entryJson);
+  const targetTurns = hallEffectiveTargetTurns(entry.extensionSets);
 
   const history = row.messages.map((m) => ({
     role: m.role,
@@ -114,7 +115,7 @@ export async function POST(request: NextRequest) {
     message: payload.message.trim(),
     specialistId,
     turn,
-    targetTurns: HALL_TARGET_TURNS,
+    targetTurns,
   });
 
   const llm = await runHallLlm({
@@ -178,7 +179,7 @@ export async function POST(request: NextRequest) {
     llmRoute: llm.llmRoute,
     latencyMs: llm.latencyMs,
     usedPrompt: llm.usedPrompt,
-    targetTurns: HALL_TARGET_TURNS,
+    targetTurns,
     session,
   });
 }

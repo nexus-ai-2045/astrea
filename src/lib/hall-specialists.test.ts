@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CRISIS_RESOURCES } from "./crisis-resources";
 import { scoreBigFive, neutralBigFiveAnswers } from "./big-five";
+import { defaultHallEntryExtras } from "./hall-entry";
 import { calculateSaju } from "./saju";
 import {
   HALL_SPECIALISTS,
@@ -69,7 +70,7 @@ describe("館の専門キャラ", () => {
       });
       expect(prompt).toMatch(/AI の占い師/);
       expect(prompt).toMatch(/演出とト書きを止める|占いの演出/);
-      expect(prompt).toMatch(/有料鑑定や別サービスへ誘導しない/);
+      expect(prompt).toMatch(/有料延長や別サービスへ誘導・押し売りしない/);
       expect(prompt).toMatch(/霊能力/);
       expect(prompt).toMatch(/罵倒/);
       expect(prompt).toContain(s.craft);
@@ -115,14 +116,9 @@ describe("館の専門キャラ", () => {
       saju,
       bigFive,
       entry: {
+        ...defaultHallEntryExtras(),
         birthTime: "07:10",
-        tarotCardNumber: null,
-        tarotCardName: null,
-        tarotIsReversed: null,
-        tarotDraws: null,
-        lightChoices: {},
-        palmFeatures: {},
-        subDivination: null,
+        birthTimeUnknown: false,
       },
     });
     expect(seiPrompt).toContain("太陽星座:");
@@ -160,14 +156,11 @@ describe("館の専門キャラ", () => {
       saju,
       bigFive,
       entry: {
-        birthTime: null,
+        ...defaultHallEntryExtras(),
         tarotCardNumber: 0,
         tarotCardName: "愚者",
         tarotIsReversed: false,
         tarotDraws: threeDraws,
-        lightChoices: {},
-        palmFeatures: {},
-        subDivination: null,
       },
     });
     expect(youPrompt).toContain("愚者");
@@ -184,14 +177,8 @@ describe("館の専門キャラ", () => {
       saju,
       bigFive,
       entry: {
-        birthTime: null,
-        tarotCardNumber: null,
-        tarotCardName: null,
-        tarotIsReversed: null,
-        tarotDraws: null,
-        lightChoices: {},
+        ...defaultHallEntryExtras(),
         palmFeatures: { life: "clear", head: "curve", heart: "fine" },
-        subDivination: null,
       },
     });
     expect(tesouPrompt).toContain("手相占い");
@@ -228,7 +215,7 @@ describe("館の専門キャラ", () => {
     expect(hallGreetingLine("tesou")).toMatch(/手相見|積み重ね/);
     for (const id of ["sei", "dou", "michi", "you", "tesou"] as const) {
       expect(hallGreetingLine(id)).toMatch(/\*[^*]+\*/);
-      expect(hallGreetingLine(id)).toMatch(/占いたい/);
+      expect(hallGreetingLine(id)).toMatch(/呼ばれたい名前|お呼び|なんて呼/);
       expect(hallGreetingLine(id)).not.toMatch(/（.+）/);
     }
     expect(hallGreetingLine("michi")).not.toMatch(/ほほえとむ/);

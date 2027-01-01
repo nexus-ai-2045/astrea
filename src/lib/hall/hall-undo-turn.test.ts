@@ -19,6 +19,8 @@ function miniSession(
     bigFive: {} as HallPublicSession["bigFive"],
     entry: {
       birthTime: null,
+      birthTimeUnknown: false,
+      birthPlace: null,
       tarotCardNumber: null,
       tarotCardName: null,
       tarotIsReversed: null,
@@ -26,6 +28,13 @@ function miniSession(
       lightChoices: {},
       palmFeatures: {},
       subDivination: null,
+      palmLineHints: null,
+      palmImageProvided: false,
+      extensionSets: 0,
+      resumeContext: null,
+      palmInputMode: null,
+      repeaterHandoff: null,
+      visitorNickname: null,
     },
     messages,
     summaries: {},
@@ -39,6 +48,7 @@ function miniSession(
       tesou: 0,
     },
     specialist: {} as HallPublicSession["specialist"],
+    targetTurns: 10,
   };
 }
 

@@ -6,6 +6,15 @@ import {
   type BigFiveScores,
   type BigFiveTrait,
 } from "./big-five";
+import { resolveBirthMetaInput } from "./hall/hall-birth-meta";
+import {
+  clampExtensionSets,
+} from "./hall/hall-extension-sets";
+import type { PalmLineHints } from "./hall/hall-palm-client";
+import {
+  parseRepeaterHandoffJson,
+  type RepeaterHandoffRecord,
+} from "./hall/hall-repeater-handoff";
 import {
   parseBirthDateInput,
   parseBloodType,
@@ -106,6 +115,9 @@ export type HallSubDivination = {
 
 export type HallEntryExtras = {
   birthTime: string | null;
+  /** 出生時刻が未確定のとき true（正午などへの仮置き禁止） */
+  birthTimeUnknown: boolean;
+  birthPlace: string | null;
   /** 後方互換: 3 枚の先頭（今の空気） */
   tarotCardNumber: number | null;
   tarotCardName: string | null;
@@ -117,7 +129,54 @@ export type HallEntryExtras = {
   palmFeatures: HallPalmFeatures;
   /** 7 往復目以降の 2 回目占術（サブ） */
   subDivination: HallSubDivination | null;
+  /** 手相：セッション内の線読みヒント（画像本体は永続化しない） */
+  palmLineHints: PalmLineHints | null;
+  palmImageProvided: boolean;
+  palmInputMode: "photo" | "fallback_features" | null;
+  /** 有料延長フック：追加購入済みセット数 0〜5 */
+  extensionSets: number;
+  /** 再訪トーク用（プロンプト正本・即応相槌とは別枠） */
+  resumeContext: HallResumeContext | null;
+  /** v3 常連トーク枠（非 PII） */
+  repeaterHandoff: RepeaterHandoffRecord | null;
+  visitorNickname: string | null;
 };
+
+export type HallResumeContext = {
+  summary: string;
+  trendNotes: string;
+  previousSessionId?: string;
+};
+
+function parseRepeaterHandoffField(
+  value: unknown,
+): RepeaterHandoffRecord | null {
+  if (typeof value === "string") return parseRepeaterHandoffJson(value);
+  if (typeof value === "object" && value !== null) {
+    return parseRepeaterHandoffJson(JSON.stringify(value));
+  }
+  return null;
+}
+
+function parsePalmLineHintsPayload(value: unknown): PalmLineHints | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return null;
+  }
+  const o = value as Record<string, unknown>;
+  const lifeLine = o.lifeLine;
+  const headLine = o.headLine;
+  const heartLine = o.heartLine;
+  const fateLine = o.fateLine;
+  if (
+    typeof lifeLine === "string" &&
+    typeof headLine === "string" &&
+    typeof heartLine === "string" &&
+    typeof fateLine === "string"
+  ) {
+    return { lifeLine, headLine, heartLine, fateLine };
+  }
+  return null;
+}
 
 export type ParsedHallEntry = {
   specialistId: HallSpecialistId;
@@ -184,6 +243,8 @@ export function parseHallEntryPayload(
 
   const emptyExtras: HallEntryExtras = {
     birthTime: null,
+    birthTimeUnknown: false,
+    birthPlace: null,
     tarotCardNumber: null,
     tarotCardName: null,
     tarotIsReversed: null,
@@ -191,6 +252,13 @@ export function parseHallEntryPayload(
     lightChoices: {},
     palmFeatures: {},
     subDivination: null,
+    palmLineHints: null,
+    palmImageProvided: false,
+    palmInputMode: null,
+    extensionSets: 0,
+    resumeContext: null,
+    repeaterHandoff: null,
+    visitorNickname: null,
   };
 
   switch (specialistId) {
@@ -199,10 +267,8 @@ export function parseHallEntryPayload(
       if (!birthDate) {
         return { ok: false, error: "birthDate must be YYYY-MM-DD" };
       }
-      const birthTime = parseBirthTimeInput(payload.birthTime);
-      if (birthTime === undefined) {
-        return { ok: false, error: "birthTime must be HH:MM when provided" };
-      }
+      const meta = resolveBirthMetaInput(payload);
+      if (!meta.ok) return meta;
       return {
         ok: true,
         value: {
@@ -211,7 +277,12 @@ export function parseHallEntryPayload(
           bloodType: "unknown",
           topic,
           bigFiveAnswers: neutralBigFiveAnswers(),
-          extras: { ...emptyExtras, birthTime },
+          extras: {
+            ...emptyExtras,
+            birthTime: meta.value.birthTime,
+            birthTimeUnknown: meta.value.birthTimeUnknown,
+            birthPlace: meta.value.birthPlace,
+          },
         },
       };
     }
@@ -224,6 +295,8 @@ export function parseHallEntryPayload(
       if (bloodType === null || bloodType === "unknown") {
         return { ok: false, error: "bloodType must be A|B|O|AB" };
       }
+      const meta = resolveBirthMetaInput(payload);
+      if (!meta.ok) return meta;
       return {
         ok: true,
         value: {
@@ -232,11 +305,20 @@ export function parseHallEntryPayload(
           bloodType,
           topic,
           bigFiveAnswers: neutralBigFiveAnswers(),
-          extras: emptyExtras,
+          extras: {
+            ...emptyExtras,
+            birthTime: meta.value.birthTime,
+            birthTimeUnknown: meta.value.birthTimeUnknown,
+            birthPlace: meta.value.birthPlace,
+          },
         },
       };
     }
     case "michi": {
+      const birthDate = parseBirthDateInput(payload.birthDate);
+      if (!birthDate) {
+        return { ok: false, error: "birthDate must be YYYY-MM-DD for numerology" };
+      }
       const rawChoices =
         typeof payload.lightChoices === "object" &&
         payload.lightChoices !== null &&
@@ -258,7 +340,7 @@ export function parseHallEntryPayload(
         ok: true,
         value: {
           specialistId,
-          birthDate: "2000-01-01",
+          birthDate,
           bloodType: "unknown",
           topic,
           bigFiveAnswers: answers,
@@ -267,6 +349,12 @@ export function parseHallEntryPayload(
       };
     }
     case "you": {
+      if (payload.birthDate !== undefined && payload.birthDate !== null && payload.birthDate !== "") {
+        return {
+          ok: false,
+          error: "birthDate must not be sent for tarot specialist you",
+        };
+      }
       const draws = parseHallTarotDraws(payload.tarotDraws);
       if (draws) {
         const first = draws[0]!;
@@ -296,22 +384,39 @@ export function parseHallEntryPayload(
       };
     }
     case "tesou": {
-      const palmFeatures = parsePalmFeatures(payload.palmFeatures);
-      if (!palmFeatures) {
+      const palmFeatures = parsePalmFeatures(payload.palmFeatures) ?? {};
+      const hints = parsePalmLineHintsPayload(payload.palmLineHints);
+      const palmImageProvided = payload.palmImageProvided === true;
+      const hasFeatures = Object.keys(palmFeatures).length > 0;
+      const palmInputMode: HallEntryExtras["palmInputMode"] = palmImageProvided
+        ? "photo"
+        : hints
+          ? "photo"
+          : hasFeatures
+            ? "fallback_features"
+            : null;
+      if (!hasFeatures && !palmImageProvided && !hints) {
         return {
           ok: false,
-          error: `palmFeatures must answer all ${HALL_PALM_FEATURE_QUESTIONS.length} palm impression questions`,
+          error:
+            "tesou requires palmFeatures, palm capture, or palmLineHints",
         };
       }
       return {
         ok: true,
         value: {
           specialistId,
-          birthDate: "2000-01-01",
+          birthDate: parseBirthDateInput(payload.birthDate) ?? "2000-01-01",
           bloodType: "unknown",
           topic,
           bigFiveAnswers: neutralBigFiveAnswers(),
-          extras: { ...emptyExtras, palmFeatures },
+          extras: {
+            ...emptyExtras,
+            palmFeatures,
+            palmLineHints: hints,
+            palmImageProvided,
+            palmInputMode,
+          },
         },
       };
     }
@@ -322,9 +427,15 @@ export function parseHallEntryPayload(
   }
 }
 
+export function defaultHallEntryExtras(): HallEntryExtras {
+  return parseEntryJson(null);
+}
+
 export function parseEntryJson(raw: string | null | undefined): HallEntryExtras {
   const fallback: HallEntryExtras = {
     birthTime: null,
+    birthTimeUnknown: false,
+    birthPlace: null,
     tarotCardNumber: null,
     tarotCardName: null,
     tarotIsReversed: null,
@@ -332,6 +443,13 @@ export function parseEntryJson(raw: string | null | undefined): HallEntryExtras 
     lightChoices: {},
     palmFeatures: {},
     subDivination: null,
+    palmLineHints: null,
+    palmImageProvided: false,
+    palmInputMode: null,
+    extensionSets: 0,
+    resumeContext: null,
+    repeaterHandoff: null,
+    visitorNickname: null,
   };
   if (!raw) return fallback;
   try {
@@ -408,8 +526,56 @@ export function parseEntryJson(raw: string | null | undefined): HallEntryExtras 
       }
     }
 
+    const birthTimeUnknown =
+      parsed.birthTimeUnknown === true
+        ? true
+        : parsed.birthTimeUnknown === false
+          ? false
+          : birthTime === null;
+    const birthPlace =
+      typeof parsed.birthPlace === "string" ? parsed.birthPlace : null;
+    const palmLineHints = parsePalmLineHintsPayload(parsed.palmLineHints);
+    const palmImageProvided = parsed.palmImageProvided === true;
+    const palmInputMode =
+      parsed.palmInputMode === "photo" ||
+      parsed.palmInputMode === "fallback_features"
+        ? parsed.palmInputMode
+        : palmImageProvided
+          ? "photo"
+          : Object.keys(palmFeatures).length > 0
+            ? "fallback_features"
+            : null;
+    const extensionSets = clampExtensionSets(parsed.extensionSets);
+    const visitorNickname =
+      typeof parsed.visitorNickname === "string"
+        ? parsed.visitorNickname.slice(0, 40)
+        : null;
+    const repeaterHandoff = parseRepeaterHandoffField(parsed.repeaterHandoff);
+
+    let resumeContext: HallResumeContext | null = null;
+    const rawResume = parsed.resumeContext;
+    if (
+      typeof rawResume === "object" &&
+      rawResume !== null &&
+      !Array.isArray(rawResume)
+    ) {
+      const r = rawResume as Record<string, unknown>;
+      if (typeof r.summary === "string" && typeof r.trendNotes === "string") {
+        resumeContext = {
+          summary: r.summary,
+          trendNotes: r.trendNotes,
+          previousSessionId:
+            typeof r.previousSessionId === "string"
+              ? r.previousSessionId
+              : undefined,
+        };
+      }
+    }
+
     return {
       birthTime,
+      birthTimeUnknown,
+      birthPlace,
       tarotCardNumber,
       tarotCardName,
       tarotIsReversed,
@@ -417,6 +583,13 @@ export function parseEntryJson(raw: string | null | undefined): HallEntryExtras 
       lightChoices,
       palmFeatures,
       subDivination,
+      palmLineHints,
+      palmImageProvided,
+      palmInputMode,
+      extensionSets,
+      resumeContext,
+      repeaterHandoff,
+      visitorNickname,
     };
   } catch {
     return fallback;

@@ -4,11 +4,8 @@
 
 import { crisisResourcesForPrompt } from "./crisis-resources";
 import { type BigFiveScores, formatBigFiveForPrompt } from "./big-five";
-import {
-  hallTurnDirective,
-  sharedDialogueProtocol,
-  sharedSafetyCore,
-} from "./hall/prompt-shared";
+import { sharedDialogueProtocolV3, hallTurnDirectiveV3 } from "./hall/prompt-dialogue-v3";
+import { sharedSafetyCore } from "./hall/prompt-shared";
 import { specialistStyle } from "./hall/prompt-specialist-styles";
 
 export { hallGreetingLine } from "./hall/prompt-specialist-styles";
@@ -17,6 +14,13 @@ import { formatSubDivinationForPrompt } from "./hall-sub-divination";
 import { HALL_SESSION_MODES } from "./hall/sessionPhases";
 import { calculateAllFortunes } from "./fortune-engine";
 import type { HallEntryExtras } from "./hall-entry";
+import { formatBirthMetaForPrompt } from "./hall/hall-birth-meta";
+import { hallEffectiveTargetTurns } from "./hall/hall-extension-sets";
+import { formatPalmLineHintsForPrompt } from "./hall/hall-palm-client";
+import {
+  formatRepeaterTalkBlockForPrompt,
+  type RepeaterHandoffRecord,
+} from "./hall/hall-repeater-handoff";
 import { formatPalmFeaturesForPrompt } from "./hall-palm";
 import { HALL_TARGET_TURNS } from "./hall-session";
 import {
@@ -162,13 +166,14 @@ function resolveYouTarotDraws(entry?: HallEntryExtras | null): HallTarotDraw[] {
 function craftContextBlock(ctx: HallPromptContext): string {
   switch (ctx.specialistId) {
     case "sei": {
-      const birthTime = ctx.entry?.birthTime
-        ? `出生時刻（任意・本人申告）: ${ctx.entry.birthTime}`
-        : "出生時刻: 未申告";
       return [
         "### 西洋占星術（太陽星座）",
         formatZodiacForPrompt(ctx.birthDate),
-        birthTime,
+        formatBirthMetaForPrompt({
+          birthTime: ctx.entry?.birthTime ?? null,
+          birthTimeUnknown: ctx.entry?.birthTimeUnknown ?? !ctx.entry?.birthTime,
+          birthPlace: ctx.entry?.birthPlace ?? null,
+        }),
         "口調: 静かでゆったり。余韻を残す短文。急かさない。",
       ].join("\n");
     }
@@ -180,6 +185,11 @@ function craftContextBlock(ctx: HallPromptContext): string {
       return [
         "### 四柱推命（最小版）",
         formatSajuForPrompt(ctx.saju),
+        formatBirthMetaForPrompt({
+          birthTime: ctx.entry?.birthTime ?? null,
+          birthTimeUnknown: ctx.entry?.birthTimeUnknown ?? !ctx.entry?.birthTime,
+          birthPlace: ctx.entry?.birthPlace ?? null,
+        }),
         "",
         "### 血液型",
         blood,
@@ -257,9 +267,21 @@ function craftContextBlock(ctx: HallPromptContext): string {
       return [
         "### 手相占い（相談者の印象選択）",
         formatPalmFeaturesForPrompt(ctx.entry?.palmFeatures ?? {}),
-        "口調: 穏やかで観察が鋭い。線の印象を日常語で語り、今の生き方の積み重ねへつなぐ。",
-        "注意: 手のひら写真はサーバに送られない。印象は相談者本人の選択。「手を見たら」とは言わない。",
-      ].join("\n");
+        ctx.entry?.palmLineHints
+          ? formatPalmLineHintsForPrompt(ctx.entry.palmLineHints)
+          : "",
+        "口調: 穏やかで観察が鋭い。生命線・知能線・感情線・運命線を日常語で語り、今の生き方の積み重ねへつなぐ。",
+        ctx.entry?.palmInputMode === "photo"
+          ? `palmInputMode: photo（生命線・知能線・感情線・運命線は渡されたヒントのみ）`
+          : ctx.entry?.palmInputMode === "fallback_features"
+            ? "palmInputMode: fallback_features（撮影不可時の簡易特徴のみ）"
+            : "",
+        ctx.entry?.palmImageProvided
+          ? "注意: 手のひら画像はセッション解析のみ（永続保存なし）。"
+          : "注意: 印象は相談者本人の選択またはタップ特徴。「手を見たら」とは言わない。",
+      ]
+        .filter(Boolean)
+        .join("\n");
     default: {
       const _exhaustive: never = ctx.specialistId;
       return _exhaustive;
@@ -300,20 +322,30 @@ export function buildHallSystemPrompt(ctx: HallPromptContext): string {
   }
 
   const specialist = getHallSpecialist(ctx.specialistId);
+  const targetTurns = hallEffectiveTargetTurns(ctx.entry?.extensionSets ?? 0);
+  const repeaterHandoff: RepeaterHandoffRecord | null =
+    ctx.entry?.repeaterHandoff ?? null;
+  const resumeBlock = repeaterHandoff
+    ? formatRepeaterTalkBlockForPrompt(repeaterHandoff)
+    : "";
 
   return [
     sharedSafetyCore(),
     "",
-    sharedDialogueProtocol(HALL_TARGET_TURNS),
+    sharedDialogueProtocolV3(targetTurns),
     "",
     specialistStyle(ctx.specialistId),
     "",
     "## 今回の相談コンテキスト（システムが計算・収集した事実）",
     `担当: ${specialist.name}（${specialist.shortLabel}）／占術: ${specialist.craft}`,
     `相談テーマ: ${ctx.topic}`,
+    resumeBlock ? "" : null,
+    resumeBlock || null,
     "",
     craftContextWithSub(ctx),
-  ].join("\n");
+  ]
+    .filter((line) => line !== null)
+    .join("\n");
 }
 
 export function buildHallUserPrompt(options: {
@@ -340,7 +372,7 @@ export function buildHallUserPrompt(options: {
   const lines: string[] = [
     `## いまの往復: ${turn} / ${target}`,
     "",
-    hallTurnDirective(turn, target),
+    hallTurnDirectiveV3(turn, target),
     "",
     "## これまでの対話（担当キャラのみ）",
     "",
@@ -389,7 +421,8 @@ ${sharedSafetyCore()}
 - 必ず「占術の定跡（本来の傾向）→ あなたへの当てはめ → 個別処方箋」の3段で構成する。
 - 鑑定書は読み物カードなので、\`*所作*\` のト書き記号は使わない。
 - 担当キャラの口調・一人称をそのまま保つ（${voice}）。他の占い師の見立ては混ぜない。
-- システムから渡された占術データ（メイン・サブ）と、相談者が実際に話した事実だけを使う。渡されていない占術結果は書かない。
+- システムから渡された占術データ（メイン・サブ）と、相談者が実際に話して認めた事実だけを使う。渡されていない占術結果は書かない。
+- 内部ビッグファイブの数値や診断名、生年月日の生値、個人を特定できる情報は絶対に書かない。
 - 全体で 260〜420 字程度。スマホ1画面で読めて、保存して見返したくなる密度にする。
 
 ## 出力フォーマット（見出し3つを固定）

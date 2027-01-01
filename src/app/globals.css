@@ -906,6 +906,47 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   overflow: hidden;
 }
 
+.hall-shell--booth-wide .hall-session-layout {
+  max-width: min(72rem, 100vw);
+}
+
+.hall-shell--booth-wide .hall-session-stage {
+  min-height: 0;
+}
+
+.hall-shell--booth-wide .hall-session-chat {
+  max-height: min(40vh, 340px);
+}
+
+.hall-quick-chip {
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.hall-quick-chip:focus-visible {
+  outline: 2px solid #e8c48c;
+  outline-offset: 2px;
+}
+
+.hall-pending-ack--flash {
+  animation: hall-kime-glow 2.2s ease-in-out infinite;
+}
+
+.hall-booth-kime .hall-booth-prop {
+  filter: drop-shadow(0 0 12px rgba(232, 196, 140, 0.35));
+}
+
+@keyframes hall-kime-glow {
+  0%,
+  100% {
+    opacity: 0.88;
+  }
+  50% {
+    opacity: 1;
+    text-shadow: 0 0 14px rgba(232, 196, 140, 0.35);
+  }
+}
+
 .hall-session-layout {
   display: flex;
   height: 100%;
